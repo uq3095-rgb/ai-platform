@@ -1,0 +1,118 @@
+const env = process.env;
+
+export const providerStatus = () => ({
+  openrouter: Boolean(env.OPENROUTER_API_KEY),
+  openai: Boolean(env.OPENAI_API_KEY),
+  anthropic: Boolean(env.ANTHROPIC_API_KEY),
+  google: Boolean(env.GOOGLE_API_KEY),
+  compatible: Boolean(env.OPENAI_COMPATIBLE_BASE_URL && env.OPENAI_COMPATIBLE_API_KEY),
+  replicate: Boolean(env.REPLICATE_API_TOKEN),
+  fal: Boolean(env.FAL_KEY),
+  huggingface: Boolean(env.HF_TOKEN)
+});
+
+export const featuredModels = [
+  { id:"openai/gpt-4.1", name:"GPT-4.1", provider:"openrouter", modalities:["text","reasoning","vision"], kind:"chat" },
+  { id:"anthropic/claude-sonnet-4", name:"Claude Sonnet", provider:"openrouter", modalities:["text","reasoning","vision"], kind:"chat" },
+  { id:"google/gemini-2.5-pro", name:"Gemini Pro", provider:"openrouter", modalities:["text","reasoning","vision"], kind:"chat" },
+  { id:"x-ai/grok-3", name:"Grok", provider:"openrouter", modalities:["text","reasoning","vision"], kind:"chat" },
+  { id:"meta-llama/llama-4-maverick", name:"Llama 4 Maverick", provider:"openrouter", modalities:["text","vision"], kind:"chat" },
+  { id:"deepseek/deepseek-r1", name:"DeepSeek R1", provider:"openrouter", modalities:["text","reasoning"], kind:"chat" },
+  { id:"qwen/qwen3-235b-a22b", name:"Qwen 3", provider:"openrouter", modalities:["text","reasoning"], kind:"chat" }
+];
+
+export async function listModels({ modality } = {}) {
+  let models = [...featuredModels];
+  if (env.OPENROUTER_API_KEY) {
+    try {
+      const response = await fetch(`${env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1"}/models`, {
+        headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY}` },
+        signal: AbortSignal.timeout(15000)
+      });
+      if (response.ok) {
+        const body = await response.json();
+        const dynamic = (body.data || []).map(m => ({
+          id:m.id, name:m.name || m.id, provider:"openrouter",
+          modalities:m.architecture?.input_modalities || ["text"],
+          context_length:m.context_length, pricing:m.pricing,
+          kind:"chat", source:"openrouter"
+        }));
+        const byId = new Map([...dynamic,...models].map(m => [m.id,m]));
+        models = [...byId.values()];
+      }
+    } catch (error) {
+      // Keep the curated registry available when discovery is temporarily offline.
+    }
+  }
+  if (modality) models = models.filter(m => (m.modalities || []).includes(modality));
+  return models;
+}
+
+async function jsonRequest(url, options = {}) {
+  const response = await fetch(url, { ...options, signal: options.signal || AbortSignal.timeout(90000) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = data.error?.message || data.message || `Provider returned HTTP ${response.status}`;
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+export async function chat({ provider = "openrouter", model, messages, temperature = 0.7, max_tokens = 2048 }) {
+  if (!Array.isArray(messages) || messages.length === 0) throw new Error("messages must be a non-empty array");
+  const normalized = messages.map(m => ({ role:m.role, content:m.content }));
+  if (normalized.some(m => !["system","user","assistant"].includes(m.role) || typeof m.content !== "string")) {
+    throw new Error("Each message requires a supported role and string content");
+  }
+
+  if (provider === "anthropic") {
+    if (!env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is not configured");
+    const system = normalized.filter(m => m.role === "system").map(m => m.content).join("\n");
+    const data = await jsonRequest(`${env.ANTHROPIC_BASE_URL || "https://api.anthropic.com"}/v1/messages`, {
+      method:"POST", headers:{"content-type":"application/json","x-api-key":env.ANTHROPIC_API_KEY,"anthropic-version":"2023-06-01"},
+      body:JSON.stringify({ model:model || env.ANTHROPIC_DEFAULT_MODEL, max_tokens, temperature, system:system || undefined, messages:normalized.filter(m => m.role !== "system") })
+    });
+    return { text:(data.content || []).filter(x => x.type === "text").map(x => x.text).join("\n"), usage:data.usage, provider };
+  }
+
+  if (provider === "google") {
+    if (!env.GOOGLE_API_KEY) throw new Error("GOOGLE_API_KEY is not configured");
+    const selected = model || env.GOOGLE_DEFAULT_MODEL;
+    if (!selected) throw new Error("Select a Gemini model");
+    const system = normalized.filter(m => m.role === "system").map(m => m.content).join("\n");
+    const contents = normalized.filter(m => m.role !== "system").map(m => ({ role:m.role === "assistant" ? "model" : "user", parts:[{text:m.content}] }));
+    const data = await jsonRequest(`${env.GOOGLE_BASE_URL || "https://generativelanguage.googleapis.com/v1beta"}/models/${encodeURIComponent(selected)}:generateContent?key=${encodeURIComponent(env.GOOGLE_API_KEY)}`, {
+      method:"POST", headers:{"content-type":"application/json"},
+      body:JSON.stringify({ ...(system ? {systemInstruction:{parts:[{text:system}]}} : {}), contents, generationConfig:{temperature,maxOutputTokens:max_tokens} })
+    });
+    return { text:(data.candidates?.[0]?.content?.parts || []).map(x => x.text || "").join(""), usage:data.usageMetadata, provider };
+  }
+
+  let base, key, selected, label;
+  if (provider === "openai") {
+    base=env.OPENAI_BASE_URL || "https://api.openai.com/v1"; key=env.OPENAI_API_KEY; selected=model || env.OPENAI_DEFAULT_MODEL; label="OpenAI";
+  } else if (provider === "compatible") {
+    base=env.OPENAI_COMPATIBLE_BASE_URL; key=env.OPENAI_COMPATIBLE_API_KEY; selected=model || env.OPENAI_COMPATIBLE_DEFAULT_MODEL; label=env.OPENAI_COMPATIBLE_NAME || "Compatible provider";
+  } else {
+    base=env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1"; key=env.OPENROUTER_API_KEY; selected=model; label="OpenRouter";
+  }
+  if (!key || !base) throw new Error(`${label} is not configured`);
+  if (!selected) throw new Error("Select a model before sending a message");
+  const data = await jsonRequest(`${base.replace(/\/$/,"")}/chat/completions`, {
+    method:"POST", headers:{"content-type":"application/json",Authorization:`Bearer ${key}`, ...(provider === "openrouter" ? {"HTTP-Referer":env.APP_ORIGIN || "http://localhost:3000","X-Title":"Omnimind AI Platform"} : {})},
+    body:JSON.stringify({model:selected,messages:normalized,temperature,max_tokens})
+  });
+  return { text:data.choices?.[0]?.message?.content || "", usage:data.usage, provider, model:selected };
+}
+
+export async function generateWithReplicate({ model, input }) {
+  if (!env.REPLICATE_API_TOKEN) throw new Error("REPLICATE_API_TOKEN is not configured");
+  if (!/^[w.-]+\/[\w.-]+(?::[a-f0-9]{64})?$/.test(model || "")) throw new Error("model must be an owner/model slug or versioned model");
+  const data = await jsonRequest(`${env.REPLICATE_API_BASE_URL || "https://api.replicate.com/v1"}/models/${model}/predictions`, {
+    method:"POST", headers:{"content-type":"application/json",Authorization:`Bearer ${env.REPLICATE_API_TOKEN}`},
+    body:JSON.stringify({input:input || {}})
+  });
+  return { id:data.id, status:data.status, urls:data.urls, output:data.output || null };
+}
