@@ -28,9 +28,9 @@ $("refreshModels").addEventListener("click",refresh);
 $("newChat").addEventListener("click",()=>{state.messages=[];$("chatLog").replaceChildren();$("intro").classList.remove("hidden");notice("بدأت مساحة عمل جديدة.");});
 document.querySelectorAll(".nav-item").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
 $("loginButton").addEventListener("click",()=>authenticate(false));
-$("registerButton").addEventListener("click",()=>authenticate(true));
+$("registerButton").addEventListener("click",()=>{if($("authNameWrap").classList.contains("hidden")){$("authNameWrap").classList.remove("hidden");$("authName").focus();notice("أدخل الاسم ثم اضغط إنشاء حساب مرة أخرى.");}else authenticate(true);});
 $("authNameWrap").classList.add("hidden");
-$("registerButton").addEventListener("contextmenu",e=>{e.preventDefault();$("authNameWrap").classList.toggle("hidden");});
+
 $("logoutButton").addEventListener("click",async()=>{try{await api("/api/auth/logout",{method:"POST"});}catch{}state.token="";state.user=null;sessionStorage.removeItem("omnimind_token");$("accountStatus").textContent="تم تسجيل الخروج.";$("logoutButton").classList.add("hidden");$("loginButton").classList.remove("hidden");$("registerButton").classList.remove("hidden");$("usageStatus").textContent="";});
 $("upgradeButton").addEventListener("click",async()=>{try{const data=await api("/api/billing/checkout",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({priceId:$("stripePrice").value})});location.href=data.url;}catch(e){notice(e.message,true);}});
 if(state.token){api("/api/auth/me").then(data=>{state.user=data.user;$("accountStatus").textContent="مسجل الدخول: "+state.user.email+" · الخطة: "+state.user.plan;$("loginButton").classList.add("hidden");$("registerButton").classList.add("hidden");$("logoutButton").classList.remove("hidden");loadUsage();}).catch(()=>{state.token="";sessionStorage.removeItem("omnimind_token");});}
