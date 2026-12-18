@@ -18,11 +18,34 @@ export const featuredModels = [
   { id:"x-ai/grok-3", name:"Grok", provider:"openrouter", modalities:["text","reasoning","vision"], kind:"chat" },
   { id:"meta-llama/llama-4-maverick", name:"Llama 4 Maverick", provider:"openrouter", modalities:["text","vision"], kind:"chat" },
   { id:"deepseek/deepseek-r1", name:"DeepSeek R1", provider:"openrouter", modalities:["text","reasoning"], kind:"chat" },
-  { id:"qwen/qwen3-235b-a22b", name:"Qwen 3", provider:"openrouter", modalities:["text","reasoning"], kind:"chat" }
+  { id:"qwen/qwen3-235b-a22b", name:"Qwen 3", provider:"openrouter", modalities:["text","reasoning"], kind:"chat" },
+  { id:"deepseek-ai/DeepSeek-V4.1-Flash", name:"DeepSeek V4.1 Flash · Open weights", provider:"huggingface", modalities:["text","reasoning"], kind:"chat" },
+  { id:"meta-llama/Llama-3.1-8B-Instruct", name:"Llama 3.1 8B Instruct · Open weights", provider:"huggingface", modalities:["text"], kind:"chat" }
 ];
 
 export async function listModels({ modality } = {}) {
   let models = [...featuredModels];
+  if (env.HF_TOKEN) {
+    try {
+      const response = await fetch(`${env.HF_BASE_URL || "https://router.huggingface.co/v1"}/models`, {
+        headers: { Authorization: `Bearer ${env.HF_TOKEN}` },
+        signal: AbortSignal.timeout(15000)
+      });
+      if (response.ok) {
+        const body = await response.json();
+        const dynamic = (body.data || []).map(m => ({
+          id:m.id, name:m.id, provider:"huggingface",
+          modalities:m.architecture?.input_modalities || ["text"],
+          context_length:m.context_length, pricing:m.pricing,
+          kind:"chat", source:"huggingface"
+        }));
+        const byId = new Map([...dynamic,...models].map(m => [m.id,m]));
+        models = [...byId.values()];
+      }
+    } catch (error) {
+      // Keep curated open-weight models available when discovery is temporarily offline.
+    }
+  }
   if (env.OPENROUTER_API_KEY) {
     try {
       const response = await fetch(`${env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1"}/models`, {
@@ -93,7 +116,9 @@ export async function chat({ provider = "openrouter", model, messages, temperatu
   }
 
   let base, key, selected, label;
-  if (provider === "openai") {
+  if (provider === "huggingface") {
+    base=env.HF_BASE_URL || "https://router.huggingface.co/v1"; key=env.HF_TOKEN; selected=model || "deepseek-ai/DeepSeek-V4.1-Flash"; label="Hugging Face Inference Providers";
+  } else if (provider === "openai") {
     base=env.OPENAI_BASE_URL || "https://api.openai.com/v1"; key=env.OPENAI_API_KEY; selected=model || env.OPENAI_DEFAULT_MODEL; label="OpenAI";
   } else if (provider === "compatible") {
     base=env.OPENAI_COMPATIBLE_BASE_URL; key=env.OPENAI_COMPATIBLE_API_KEY; selected=model || env.OPENAI_COMPATIBLE_DEFAULT_MODEL; label=env.OPENAI_COMPATIBLE_NAME || "Compatible provider";

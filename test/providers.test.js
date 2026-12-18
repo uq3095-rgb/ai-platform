@@ -22,3 +22,30 @@ test("chat rejects malformed input before making provider requests", async () =>
   await assert.rejects(chat({ messages: [{ role: "user", content: "hello" }], max_tokens: 0 }), /max_tokens/);
   await assert.rejects(chat({ messages: [{ role: "tool", content: "hello" }] }), /supported role/);
 });
+
+test("Hugging Face adapter calls the OpenAI-compatible router", async () => {
+  const previousToken = process.env.HF_TOKEN;
+  const previousFetch = globalThis.fetch;
+  process.env.HF_TOKEN = "hf-test-token";
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url, options };
+    return { ok:true, json:async()=>({choices:[{message:{content:"HF adapter works"}}],usage:{total_tokens:7}}) };
+  };
+  try {
+    const result = await chat({
+      provider:"huggingface",
+      model:"deepseek-ai/DeepSeek-V4.1-Flash",
+      messages:[{role:"user",content:"Reply with a short test phrase"}]
+    });
+    assert.equal(request.url,"https://router.huggingface.co/v1/chat/completions");
+    assert.equal(request.options.headers.Authorization,"Bearer hf-test-token");
+    assert.equal(JSON.parse(request.options.body).model,"deepseek-ai/DeepSeek-V4.1-Flash");
+    assert.equal(result.text,"HF adapter works");
+    assert.equal(result.provider,"huggingface");
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousToken === undefined) delete process.env.HF_TOKEN;
+    else process.env.HF_TOKEN = previousToken;
+  }
+});
