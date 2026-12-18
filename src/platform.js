@@ -2,6 +2,7 @@ import { createHmac, randomBytes, scrypt as scryptCb, timingSafeEqual } from "no
 import { promisify } from "node:util";
 import pg from "pg";
 import Stripe from "stripe";
+import { persistMediaOutput, resolveMediaOutput } from "./storage.js";
 
 const scrypt = promisify(scryptCb);
 const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString:process.env.DATABASE_URL, ssl:process.env.PGSSL === "disable" ? false : process.env.NODE_ENV === "production" ? { rejectUnauthorized:process.env.PGSSL_REJECT_UNAUTHORIZED !== "false" } : undefined, max:Number(process.env.DB_POOL_MAX || 10) }) : null;
@@ -105,14 +106,21 @@ export async function billingWebhook(raw,signature){
  } catch(e){await client.query("ROLLBACK");throw e;} finally{client.release();}
 }
 export async function saveJob(job){ const {rows}=await query("INSERT INTO generation_jobs(user_id,provider,model,modality,external_id,status,input,output) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *",[job.userId||null,job.provider,job.model,job.modality,job.externalId,job.status||"starting",JSON.stringify(job.input||{}),job.output?JSON.stringify(job.output):null]); return rows[0]; }
-export async function getJob(id,userId){ const {rows}=await query("SELECT id,provider,model,modality,external_id,status,output,error,logs,created_at,updated_at FROM generation_jobs WHERE id=$1 AND user_id=$2",[id,userId]); return rows[0]||null; }
-export async function updateJobByExternal(externalId,data){ await query("UPDATE generation_jobs SET status=$1,output=$2,error=$3,logs=$4,updated_at=now() WHERE external_id=$5 AND status NOT IN ('succeeded','failed','canceled')",[data.status, data.output==null?null:JSON.stringify(data.output),data.error||null,data.logs||null,externalId]); }
+export async function getJob(id,userId){ const {rows}=await query("SELECT id,provider,model,modality,external_id,status,output,error,logs,created_at,updated_at FROM generation_jobs WHERE id=$1 AND user_id=$2",[id,userId]); if(!rows[0])return null; rows[0].output=await resolveMediaOutput(rows[0].output); return rows[0]; }
+export async function updateJobByExternal(externalId,data){
+ const {rows}=await query("SELECT user_id,status FROM generation_jobs WHERE external_id=$1",[externalId]);
+ if(!rows[0]||["succeeded","failed","canceled"].includes(rows[0].status))return;
+ const output=data.status==="succeeded"&&data.output!=null
+  ? await persistMediaOutput(data.output,{userId:rows[0].user_id,externalId})
+  : data.output;
+ await query("UPDATE generation_jobs SET status=$1,output=$2,error=$3,logs=$4,updated_at=now() WHERE external_id=$5 AND status NOT IN ('succeeded','failed','canceled')",[data.status,output==null?null:JSON.stringify(output),data.error||null,data.logs||null,externalId]);
+}
 export async function saveApp(userId,{name,prompt,spec,files}){const {rows}=await query("INSERT INTO app_projects(user_id,name,prompt,spec,files) VALUES($1,$2,$3,$4,$5) RETURNING id,name,status,created_at",[userId,name,prompt,JSON.stringify(spec),JSON.stringify(files)]);return rows[0];}
 export async function saveAgentRun(userId,goal,steps,result){const {rows}=await query("INSERT INTO agent_runs(user_id,goal,status,steps,result) VALUES($1,$2,'completed',$3,$4) RETURNING id,status,created_at",[userId,goal,JSON.stringify(steps),JSON.stringify(result)]);return rows[0];}
 export async function closeDb(){if(pool)await pool.end();}
 
 export async function listUserApps(userId){return (await query("SELECT id,name,status,created_at FROM app_projects WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[userId])).rows;}
-export async function listUserJobs(userId){return (await query("SELECT id,provider,model,modality,status,output,error,created_at,updated_at FROM generation_jobs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[userId])).rows;}
+export async function listUserJobs(userId){const rows=(await query("SELECT id,provider,model,modality,status,output,error,created_at,updated_at FROM generation_jobs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[userId])).rows; return Promise.all(rows.map(async row=>({...row,output:await resolveMediaOutput(row.output)})));}
 
 
 export async function getUserApp(id,userId){const {rows}=await query("SELECT id,name,prompt,spec,files,status,created_at FROM app_projects WHERE id=$1 AND user_id=$2",[id,userId]);return rows[0]||null;}
