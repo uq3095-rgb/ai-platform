@@ -109,12 +109,20 @@ export async function chat({ provider = "openrouter", model, messages, temperatu
   return { text:data.choices?.[0]?.message?.content || "", usage:data.usage, provider, model:selected };
 }
 
-export async function generateWithReplicate({ model, input }) {
+export async function generateWithReplicate({ model, input, webhook }) {
   if (!env.REPLICATE_API_TOKEN) throw new Error("REPLICATE_API_TOKEN is not configured");
   if (!/^[\w.-]+\/[\w.-]+(?::[a-f0-9]{64})?$/.test(model || "")) throw new Error("model must be an owner/model slug or versioned model");
   const data = await jsonRequest(`${env.REPLICATE_API_BASE_URL || "https://api.replicate.com/v1"}/models/${model}/predictions`, {
     method:"POST", headers:{"content-type":"application/json",Authorization:`Bearer ${env.REPLICATE_API_TOKEN}`},
-    body:JSON.stringify({input:input || {}})
+    body:JSON.stringify({input:input || {}, ...(webhook ? {webhook,webhook_events_filter:["start","completed"]} : {})})
   });
   return { id:data.id, status:data.status, urls:data.urls, output:data.output || null };
+}
+
+export async function getReplicatePrediction(id) {
+  if (!env.REPLICATE_API_TOKEN) throw new Error("REPLICATE_API_TOKEN is not configured");
+  if (!/^[a-z0-9]{10,40}$/i.test(id || "")) throw new Error("Invalid Replicate prediction ID");
+  return jsonRequest(`${env.REPLICATE_API_BASE_URL || "https://api.replicate.com/v1"}/predictions/${encodeURIComponent(id)}`, {
+    headers:{Authorization:`Bearer ${env.REPLICATE_API_TOKEN}`}
+  });
 }
