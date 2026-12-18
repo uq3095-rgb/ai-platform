@@ -65,6 +65,10 @@ export async function login({email,password}) {
  if(actual.length!==expected.length||!timingSafeEqual(actual,expected)) throw Object.assign(new Error("Invalid email or password"),{status:401});
  delete user.password_hash; return issueSession(user);
 }
+export async function optionalAuthenticate(req,res,next){
+ const token=(req.headers.authorization||"").replace(/^Bearer\\s+/i,""); const payload=verifyToken(token); if(!payload) return next();
+ try { const hash=createHmac("sha256",process.env.AUTH_SECRET).update(token).digest("hex"); const {rows}=await query("SELECT u.id,u.email,u.name,u.role,u.plan FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()",[hash]); req.user=rows[0]||null; next(); } catch(e){next(e);}
+}
 export async function authenticate(req,res,next){
  const token=(req.headers.authorization||"").replace(/^Bearer\s+/i,""); const payload=verifyToken(token);
  if(!payload) return res.status(401).json({error:"Authentication required"});
@@ -104,3 +108,6 @@ export async function updateJobByExternal(externalId,data){ await query("UPDATE 
 export async function saveApp(userId,{name,prompt,spec,files}){const {rows}=await query("INSERT INTO app_projects(user_id,name,prompt,spec,files) VALUES($1,$2,$3,$4,$5) RETURNING id,name,status,created_at",[userId,name,prompt,JSON.stringify(spec),JSON.stringify(files)]);return rows[0];}
 export async function saveAgentRun(userId,goal,steps,result){const {rows}=await query("INSERT INTO agent_runs(user_id,goal,status,steps,result) VALUES($1,$2,'completed',$3,$4) RETURNING id,status,created_at",[userId,goal,JSON.stringify(steps),JSON.stringify(result)]);return rows[0];}
 export async function closeDb(){if(pool)await pool.end();}
+
+export async function listUserApps(userId){return (await query("SELECT id,name,status,created_at FROM app_projects WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[userId])).rows;}
+export async function listUserJobs(userId){return (await query("SELECT id,provider,model,modality,status,output,error,created_at,updated_at FROM generation_jobs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[userId])).rows;}
