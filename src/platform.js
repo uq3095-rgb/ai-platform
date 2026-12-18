@@ -70,8 +70,7 @@ export async function optionalAuthenticate(req,res,next){
  try { const hash=createHmac("sha256",process.env.AUTH_SECRET).update(token).digest("hex"); const {rows}=await query("SELECT u.id,u.email,u.name,u.role,u.plan FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()",[hash]); req.user=rows[0]||null; next(); } catch(e){next(e);}
 }
 export async function authenticate(req,res,next){
- const token=(req.headers.authorization||"").replace(/^Bearer\s+/i,""); const payload=verifyToken(token); if(!payload) return next();
- if(!payload) return res.status(401).json({error:"Authentication required"});
+ const token=(req.headers.authorization||"").replace(/^Bearer\s+/i,""); const payload=verifyToken(token); if(!payload) return res.status(401).json({error:"Authentication required"});
  try { const hash=createHmac("sha256",process.env.AUTH_SECRET).update(token).digest("hex"); const {rows}=await query("SELECT u.id,u.email,u.name,u.role,u.plan FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()",[hash]); if(!rows[0]) return res.status(401).json({error:"Session expired"}); req.user=rows[0]; next(); }
  catch(e){ next(e); }
 }
