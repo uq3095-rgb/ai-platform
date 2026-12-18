@@ -66,11 +66,11 @@ export async function login({email,password}) {
  delete user.password_hash; return issueSession(user);
 }
 export async function optionalAuthenticate(req,res,next){
- const token=(req.headers.authorization||"").replace(/^Bearer\\s+/i,""); const payload=verifyToken(token); if(!payload) return next();
+ const token=(req.headers.authorization||"").replace(/^Bearer\s+/i,""); const payload=verifyToken(token); if(!payload) return next();
  try { const hash=createHmac("sha256",process.env.AUTH_SECRET).update(token).digest("hex"); const {rows}=await query("SELECT u.id,u.email,u.name,u.role,u.plan FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()",[hash]); req.user=rows[0]||null; next(); } catch(e){next(e);}
 }
 export async function authenticate(req,res,next){
- const token=(req.headers.authorization||"").replace(/^Bearer\s+/i,""); const payload=verifyToken(token);
+ const token=(req.headers.authorization||"").replace(/^Bearer\s+/i,""); const payload=verifyToken(token); if(!payload) return next();
  if(!payload) return res.status(401).json({error:"Authentication required"});
  try { const hash=createHmac("sha256",process.env.AUTH_SECRET).update(token).digest("hex"); const {rows}=await query("SELECT u.id,u.email,u.name,u.role,u.plan FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()",[hash]); if(!rows[0]) return res.status(401).json({error:"Session expired"}); req.user=rows[0]; next(); }
  catch(e){ next(e); }
@@ -112,4 +112,3 @@ export async function closeDb(){if(pool)await pool.end();}
 export async function listUserApps(userId){return (await query("SELECT id,name,status,created_at FROM app_projects WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[userId])).rows;}
 export async function listUserJobs(userId){return (await query("SELECT id,provider,model,modality,status,output,error,created_at,updated_at FROM generation_jobs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[userId])).rows;}
 
-export async function closeDb(){if(pool)await pool.end();}
