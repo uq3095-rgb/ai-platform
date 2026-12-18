@@ -110,5 +110,8 @@ app.use((err,_req,res,_next)=>{
  const status=Number(err.status)||500;
  res.status(status).json({error:status>=500&&process.env.NODE_ENV==="production"?"Internal server error":err.message||"Request failed"});
 });
-if(process.env.AUTO_MIGRATE==="1")migrate().then(()=>console.log("Database migrations applied")).catch(e=>{console.error("Database migration failed:",e.message);process.exitCode=1;});
+if(process.env.AUTO_MIGRATE==="1"){
+ try{await migrate();console.log("Database migrations applied");}
+ catch(error){console.error("Database migration failed:",error.message);process.exit(1);}
+}
 app.listen(port,()=>console.log(`Omnimind AI Platform listening on :${port}`));
