@@ -111,7 +111,7 @@ export async function chat({ provider = "openrouter", model, messages, temperatu
 
 export async function generateWithReplicate({ model, input, webhook }) {
   if (!env.REPLICATE_API_TOKEN) throw new Error("REPLICATE_API_TOKEN is not configured");
-  if (!/^[\\w.-]+\\/[\\w.-]+(?::[a-f0-9]{64})?$/.test(model || "")) throw new Error("model must be an owner/model slug or versioned model");
+  if (!/^[\w.-]+\/[\w.-]+(?::[a-f0-9]{64})?$/.test(model || "")) throw new Error("model must be an owner/model slug or versioned model");
   const [slug, version] = model.split(":");
   const url = version
     ? `${env.REPLICATE_API_BASE_URL || "https://api.replicate.com/v1"}/predictions`
