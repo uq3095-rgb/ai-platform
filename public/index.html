@@ -1,149 +1,60 @@
-import express from 'express';
-import cors from 'cors';
-import dotenv from 'dotenv';
-import { v4 as uuidv4 } from 'uuid';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-dotenv.config();
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const app = express();
-const PORT = process.env.PORT || 3000;
-
-app.use(cors());
-app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
-
-const conversations = new Map();
-const users = new Map();
-const aiModels = [
-  { id: 'gpt-4', name: 'GPT-4 Advanced', type: 'text', speed: 'slow', accuracy: 'very-high' },
-  { id: 'gpt-3.5', name: 'GPT-3.5 Turbo', type: 'text', speed: 'fast', accuracy: 'high' },
-  { id: 'dall-e', name: 'DALL-E 3', type: 'image', speed: 'medium', accuracy: 'high' },
-  { id: 'claude', name: 'Claude 3', type: 'text', speed: 'medium', accuracy: 'very-high' },
-  { id: 'gemini', name: 'Google Gemini', type: 'text', speed: 'fast', accuracy: 'high' }
-];
-
-const aiResponses = {
-  'gpt-4': (prompt) => `GPT-4 Response: ${prompt.substring(0, 100)}... [Advanced Analysis]\n\nهذا رد متقدم يحتوي على تحليل عميق وشامل للمحتوى المطلوب. GPT-4 يوفر دقة عالية جداً في فهم السياق والإجابة على الأسئلة المعقدة.`,
-  'gpt-3.5': (prompt) => `GPT-3.5 Response: ${prompt.substring(0, 100)}... [Quick Analysis]\n\nرد سريع وموثوق يغطي المعلومات الأساسية. مناسب للأسئلة العامة والنقاشات السريعة.`,
-  'dall-e': (prompt) => `Image generated: "${prompt}"\n[Generated Image URL: https://via.placeholder.com/512x512?text=${encodeURIComponent(prompt)}]`,
-  'claude': (prompt) => `Claude Response: ${prompt.substring(0, 100)}... [Thoughtful Analysis]\n\nتحليل متفكر وشامل يركز على الدقة والوضوح. Claude متخصص في المحادثات الطويلة والمعقدة.`,
-  'gemini': (prompt) => `Gemini Response: ${prompt.substring(0, 100)}... [Comprehensive Analysis]\n\nرد شامل يجمع بين السرعة والدقة. Gemini يوفر وجهات نظر متعددة على المشكلة.`
-};
-
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'online', service: 'AI Platform', uptime: process.uptime() });
-});
-
-app.get('/api/models', (req, res) => {
-  res.json({ models: aiModels });
-});
-
-app.post('/api/auth/register', (req, res) => {
-  const { username, email, password } = req.body;
-  if (!username || !email) return res.status(400).json({ error: 'Missing fields' });
-  
-  const userId = uuidv4();
-  const user = {
-    id: userId,
-    username,
-    email,
-    createdAt: new Date(),
-    apiKey: `sk_${uuidv4()}`,
-    conversationCount: 0
-  };
-  users.set(userId, user);
-  res.json({ user, message: 'User created successfully' });
-});
-
-app.post('/api/auth/login', (req, res) => {
-  const { email } = req.body;
-  if (!email) return res.status(400).json({ error: 'Email required' });
-  
-  let user = Array.from(users.values()).find(u => u.email === email);
-  if (!user) {
-    const userId = uuidv4();
-    user = {
-      id: userId,
-      username: email.split('@')[0],
-      email,
-      createdAt: new Date(),
-      apiKey: `sk_${uuidv4()}`,
-      conversationCount: 0
-    };
-    users.set(userId, user);
-  }
-  res.json({ user, token: `token_${uuidv4()}` });
-});
-
-app.post('/api/conversations', (req, res) => {
-  const { userId, title } = req.body;
-  const conversationId = uuidv4();
-  const conversation = {
-    id: conversationId,
-    userId,
-    title: title || 'New Conversation',
-    messages: [],
-    createdAt: new Date(),
-    model: 'gpt-3.5'
-  };
-  conversations.set(conversationId, conversation);
-  res.json({ conversation });
-});
-
-app.get('/api/conversations/:userId', (req, res) => {
-  const { userId } = req.params;
-  const userConversations = Array.from(conversations.values())
-    .filter(c => c.userId === userId)
-    .sort((a, b) => b.createdAt - a.createdAt);
-  res.json({ conversations: userConversations });
-});
-
-app.post('/api/conversations/:conversationId/messages', (req, res) => {
-  const { conversationId } = req.params;
-  const { message, model } = req.body;
-  
-  const conversation = conversations.get(conversationId);
-  if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
-  
-  conversation.model = model || conversation.model;
-  const userMsg = { id: uuidv4(), role: 'user', content: message, timestamp: new Date() };
-  conversation.messages.push(userMsg);
-  
-  const aiResponse = aiResponses[model] ? aiResponses[model](message) : aiResponses['gpt-3.5'](message);
-  const assistantMsg = { id: uuidv4(), role: 'assistant', content: aiResponse, timestamp: new Date() };
-  conversation.messages.push(assistantMsg);
-  
-  res.json({ message: assistantMsg, conversation });
-});
-
-app.get('/api/conversations/:conversationId', (req, res) => {
-  const { conversationId } = req.params;
-  const conversation = conversations.get(conversationId);
-  if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
-  res.json({ conversation });
-});
-
-app.get('/api/stats', (req, res) => {
-  res.json({
-    totalUsers: users.size,
-    totalConversations: conversations.size,
-    totalMessages: Array.from(conversations.values()).reduce((sum, c) => sum + c.messages.length, 0),
-    modelsAvailable: aiModels.length,
-    apiStatus: 'operational',
-    timestamp: new Date()
-  });
-});
-
-app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
-
-app.listen(PORT, () => {
-  console.log(`✅ AI Platform running on http://localhost:${PORT}`);
-  console.log(`📊 Models available: ${aiModels.length}`);
-});
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <meta name="description" content="Omnimind — مساحة موحدة للنماذج التوليدية والوكلاء والوسائط.">
+  <title>Omnimind | منصة الذكاء الاصطناعي</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/"><span class="brand-mark">✳</span><span>OMNIMIND<small>AI WORKSPACE</small></span></a>
+      <button id="newChat" class="new-chat">＋ محادثة جديدة</button>
+      <div class="side-label">مساحة العمل</div>
+      <nav class="nav">
+        <button class="nav-item active" data-mode="chat">◉ <span>المحادثة الذكية</span></button>
+        <button class="nav-item" data-mode="image">▧ <span>توليد الصور</span></button>
+        <button class="nav-item" data-mode="video">▷ <span>توليد الفيديو</span></button>
+        <button class="nav-item" data-mode="audio">♫ <span>الصوت</span></button>
+        <button class="nav-item" data-mode="app">⌘ <span>إنشاء التطبيقات</span></button>
+      </nav>
+      <div class="side-label">النماذج</div>
+      <div id="providerList" class="provider-list"></div>
+      <div class="sidebar-foot"><span class="pulse"></span><span id="connectionState">جارٍ فحص الاتصالات…</span></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">UNIFIED GENERATIVE INTELLIGENCE</div><h1 id="pageTitle">كل النماذج. مساحة واحدة.</h1></div>
+        <div class="top-actions"><span class="plan">بوابة النماذج المتعددة</span><button id="refreshModels" class="icon-btn" title="تحديث النماذج">↻</button></div>
+      </header>
+      <section class="workspace">
+        <div class="intro" id="intro">
+          <div class="orb">✳</div><p class="kicker">OMNIMIND AI</p>
+          <h2>ماذا تريد أن تنشئ اليوم؟</h2>
+          <p class="muted">اختر النموذج والمهمة، ودع المنصة توجّه طلبك إلى مزود الذكاء الاصطناعي المناسب.</p>
+        </div>
+        <div class="controls">
+          <label>المزوّد<select id="providerSelect"><option value="openrouter">OpenRouter</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google Gemini</option><option value="compatible">بوابة متوافقة</option></select></label>
+          <label class="model-field">النموذج<select id="modelSelect"><option value="">تحميل النماذج…</option></select></label>
+          <label id="customModelWrap" class="hidden">معرّف النموذج<input id="customModel" placeholder="أدخل model ID"></label>
+        </div>
+        <div id="chatLog" class="chat-log" aria-live="polite"></div>
+        <form id="promptForm" class="composer">
+          <textarea id="prompt" rows="3" placeholder="اكتب فكرتك أو سؤالك هنا…"></textarea>
+          <div class="composer-bottom"><div class="composer-hint">لا تُرسل مفاتيح API أو كلمات المرور في المحادثة.</div><button id="sendButton" type="submit"><span>إرسال الطلب</span><b>↗</b></button></div>
+        </form>
+        <div id="mediaPanel" class="media-panel hidden">
+          <label>معرّف نموذج Replicate<input id="replicateModel" placeholder="owner/model"></label>
+          <p class="muted">أدخل معرّف النموذج كما يظهر في Replicate. سيُعاد رقم المهمة وحالتها؛ يلزم استكمال التخزين والاستعلام عن الحالة في مرحلة الإنتاج.</p>
+        </div>
+        <div id="notice" class="notice" role="status"></div>
+      </section>
+      <footer><span>OMNIMIND · MULTI-MODEL PLATFORM</span><span id="modelCount">جارٍ تحميل كتالوج النماذج…</span></footer>
+    </main>
+  </div>
+  <script src="/app.js" defer></script>
+</body></html>
