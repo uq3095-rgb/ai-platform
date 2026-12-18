@@ -1,259 +1,29 @@
-:root {
-  --primary: #6366f1;
-  --secondary: #8b5cf6;
-  --bg: #0f172a;
-  --bg-light: #1e293b;
-  --text: #f1f5f9;
-  --text-muted: #cbd5e1;
-  --border: #334155;
-  --success: #10b981;
-  --warning: #f59e0b;
-  --danger: #ef4444;
-}
+const $ = (id) => document.getElementById(id);
+const state = { mode:"chat", models:[], messages:[], providers:{} };
+const labels = { chat:"كل النماذج. مساحة واحدة.", image:"حوّل وصفك إلى صورة.", video:"أنشئ مشهداً متحركاً.", audio:"ولّد الصوت أو عالجه.", app:"حوّل فكرتك إلى تطبيق." };
+const providerNames = {openrouter:"OpenRouter",openai:"OpenAI",anthropic:"Anthropic",google:"Google Gemini",compatible:"OpenAI Compatible",replicate:"Replicate",fal:"fal.ai",huggingface:"Hugging Face"};
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-body {
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  background: var(--bg);
-  color: var(--text);
-  line-height: 1.6;
-}
-
-.container {
-  display: flex;
-  height: 100vh;
-}
-
-.sidebar {
-  width: 280px;
-  background: var(--bg-light);
-  border-left: 1px solid var(--border);
-  padding: 20px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-}
-
-.logo {
-  font-size: 24px;
-  font-weight: bold;
-  margin-bottom: 20px;
-  color: var(--primary);
-}
-
-.new-chat-btn {
-  background: var(--primary);
-  color: white;
-  border: none;
-  padding: 12px 20px;
-  border-radius: 8px;
-  cursor: pointer;
-  margin-bottom: 20px;
-  font-weight: 600;
-  transition: all 0.3s;
-}
-
-.new-chat-btn:hover {
-  background: var(--secondary);
-  transform: translateY(-2px);
-}
-
-.conversations-list {
-  flex: 1;
-  overflow-y: auto;
-}
-
-.conversation-item {
-  padding: 12px;
-  margin-bottom: 8px;
-  background: var(--bg);
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.2s;
-  border-left: 3px solid transparent;
-}
-
-.conversation-item:hover {
-  background: rgba(99, 102, 241, 0.1);
-  border-left-color: var(--primary);
-}
-
-.main-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-}
-
-.header {
-  padding: 20px;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.header h1 {
-  font-size: 24px;
-  color: var(--text);
-}
-
-.model-selector {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
-.model-selector select {
-  background: var(--bg-light);
-  color: var(--text);
-  border: 1px solid var(--border);
-  padding: 8px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.chat-area {
-  flex: 1;
-  overflow-y: auto;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-}
-
-.welcome-message {
-  text-align: center;
-  padding: 40px 20px;
-  color: var(--text-muted);
-}
-
-.welcome-message h2 {
-  color: var(--text);
-  margin-bottom: 10px;
-}
-
-.message {
-  display: flex;
-  margin-bottom: 15px;
-  animation: slideIn 0.3s ease;
-}
-
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
+function notice(message, error=false){ $("notice").textContent=message; $("notice").classList.toggle("error",error); }
+function addMessage(role, content){ const item=document.createElement("article"); item.className="message "+role; const tag=document.createElement("small"); tag.textContent=role==="user"?"أنت":"OMNIMIND"; const body=document.createElement("p"); body.textContent=content; item.append(tag,body); $("chatLog").append(item); item.scrollIntoView({block:"nearest"}); }
+function setBusy(busy){ $("sendButton").disabled=busy; $("sendButton").querySelector("span").textContent=busy?"جارٍ التنفيذ…":"إرسال الطلب"; }
+function renderProviders(){ const root=$("providerList"); root.replaceChildren(); for(const [key,ready] of Object.entries(state.providers)){ const row=document.createElement("div"); row.className="provider-row"; const dot=document.createElement("i"); dot.className=ready?"ready":""; const name=document.createElement("span"); name.textContent=providerNames[key]||key; const status=document.createElement("small"); status.textContent=ready?"متصل":"غير مربوط"; row.append(dot,name,status); root.append(row); } }
+function renderModels(){ const select=$("modelSelect"); select.replaceChildren(); const provider=$("providerSelect").value; const models=state.models.filter(m=>m.provider===provider); if(!models.length){ const o=document.createElement("option"); o.value="";o.textContent="لا توجد نماذج مكتشفة لهذا المزود";select.append(o); $("customModelWrap").classList.remove("hidden"); } else { $("customModelWrap").classList.add("hidden"); for(const m of models){const o=document.createElement("option");o.value=m.id;o.textContent=m.name+" · "+m.id;select.append(o);} } $("modelCount").textContent=state.models.length.toLocaleString("en")+" نموذج/سجل في الكتالوج"; }
+async function refresh(){ try{ const [p,m]=await Promise.all([fetch("/api/providers"),fetch("/api/models")]); if(!p.ok||!m.ok)throw new Error("تعذّر جلب بيانات المنصة"); state.providers=(await p.json()).providers; state.models=(await m.json()).models||[]; renderProviders();renderModels(); const active=Object.values(state.providers).filter(Boolean).length; $("connectionState").textContent=active?active+" مزود متصل":"لا توجد مفاتيح مزودين"; notice("تم تحديث حالة المزودين وكتالوج النماذج."); }catch(e){$("connectionState").textContent="تعذّر الاتصال بالخادم";notice(e.message,true);} }
+function setMode(mode){ state.mode=mode; document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode)); $("pageTitle").textContent=labels[mode]; $("intro").classList.toggle("hidden",state.messages.length>0); $("mediaPanel").classList.toggle("hidden",mode==="chat"); $("providerSelect").value=mode==="chat"||mode==="app"?"openrouter":"openrouter"; $("prompt").placeholder=mode==="chat"?"اكتب سؤالك أو ابدأ حواراً…":mode==="app"?"صف التطبيق الذي تريد بناءه بالتفصيل…":"اكتب وصف المخرجات التي تريد توليدها…"; }
+async function submit(event){ event.preventDefault(); const prompt=$("prompt").value.trim(); if(!prompt)return; const provider=$("providerSelect").value; const model=$("customModel").value.trim()||$("modelSelect").value; addMessage("user",prompt); state.messages.push({role:"user",content:prompt}); $("prompt").value="";setBusy(true);notice("يتم إرسال الطلب إلى المزود…");
+ try{
+  if(state.mode==="chat"||state.mode==="app"){
+   const r=await fetch("/api/chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({provider,model,messages:state.messages,temperature:0.7,max_tokens:3000})});
+   const data=await r.json();if(!r.ok)throw new Error(data.error||"فشل الطلب");addMessage("assistant",data.text||"أعاد المزود استجابة فارغة.");state.messages.push({role:"assistant",content:data.text||""});notice("اكتمل الطلب عبر "+(providerNames[provider]||provider)+".");
+  }else{
+   const replicateModel=$("replicateModel").value.trim();if(!replicateModel)throw new Error("أدخل معرّف نموذج Replicate أولاً.");
+   const r=await fetch("/api/generate",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({provider:"replicate",model:replicateModel,input:{prompt}})});
+   const data=await r.json();if(!r.ok)throw new Error(data.error||"فشل إنشاء المهمة");addMessage("assistant","تم إرسال مهمة التوليد. المعرّف: "+data.id+" · الحالة: "+data.status);notice("قُبلت المهمة لدى Replicate. تتطلب متابعة الحالة استعلاماً لاحقاً.");
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.message.user {
-  justify-content: flex-end;
-}
-
-.message.assistant {
-  justify-content: flex-start;
-}
-
-.message-content {
-  max-width: 70%;
-  padding: 12px 16px;
-  border-radius: 12px;
-  word-wrap: break-word;
-  white-space: pre-wrap;
-}
-
-.user .message-content {
-  background: var(--primary);
-  color: white;
-}
-
-.assistant .message-content {
-  background: var(--bg-light);
-  border: 1px solid var(--border);
-  color: var(--text);
-}
-
-.input-area {
-  padding: 20px;
-  border-top: 1px solid var(--border);
-  display: flex;
-  gap: 10px;
-}
-
-.input-area input {
-  flex: 1;
-  background: var(--bg-light);
-  color: var(--text);
-  border: 1px solid var(--border);
-  padding: 12px 16px;
-  border-radius: 8px;
-  font-size: 14px;
-}
-
-.input-area input:focus {
-  outline: none;
-  border-color: var(--primary);
-}
-
-.input-area button {
-  background: var(--primary);
-  color: white;
-  border: none;
-  padding: 12px 24px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  transition: all 0.3s;
-}
-
-.input-area button:hover {
-  background: var(--secondary);
-  transform: translateY(-2px);
-}
-
-.stats {
-  padding: 15px 20px;
-  background: var(--bg-light);
-  border-top: 1px solid var(--border);
-  display: flex;
-  gap: 30px;
-  justify-content: center;
-  font-size: 12px;
-}
-
-.stat-item {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.stat-label {
-  color: var(--text-muted);
-}
-
-.status-online {
-  color: var(--success);
-  font-weight: 600;
-}
-
-@media (max-width: 768px) {
-  .sidebar {
-    width: 200px;
-  }
-  .message-content {
-    max-width: 85%;
-  }
-  .header {
-    flex-direction: column;
-    gap: 10px;
-  }
-}
+ }catch(e){addMessage("assistant","تعذّر إكمال الطلب: "+e.message);notice(e.message,true);}finally{setBusy(false);$("intro").classList.add("hidden");}}
+$("promptForm").addEventListener("submit",submit);
+$("providerSelect").addEventListener("change",renderModels);
+$("refreshModels").addEventListener("click",refresh);
+$("newChat").addEventListener("click",()=>{state.messages=[];$("chatLog").replaceChildren();$("intro").classList.remove("hidden");notice("بدأت محادثة جديدة.");});
+document.querySelectorAll(".nav-item").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
+refresh();
