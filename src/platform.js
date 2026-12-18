@@ -99,8 +99,8 @@ export async function billingWebhook(raw,signature){
  const client=await pool.connect();
  try { await client.query("BEGIN"); const inserted=await client.query("INSERT INTO billing_events(id,event_type) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING id",[event.id,event.type]); if(!inserted.rowCount){await client.query("COMMIT");return {received:true,duplicate:true};}
  const obj=event.data.object; const customer=obj.customer; const userId=obj.metadata?.userId||obj.client_reference_id;
- if(event.type==="checkout.session.completed" && userId){await client.query("UPDATE users SET stripe_customer_id=$1,stripe_subscription_id=$2,plan='pro' WHERE id=$3",[customer,obj.subscription,userId]);}
- if(["customer.subscription.updated","customer.subscription.deleted"].includes(event.type)){const status=obj.status;const plan=event.type==="customer.subscription.deleted"||!["active","trialing"].includes(status)?"free":"pro";await client.query("UPDATE users SET plan=$1,stripe_subscription_id=$2 WHERE stripe_customer_id=$3",[plan,plan==="free"?null:obj.id,customer]);}
+ if(event.type==="checkout.session.completed" && userId){await client.query("UPDATE users SET stripe_customer_id=$1,stripe_subscription_id=$2 WHERE id=$3",[customer,obj.subscription,userId]);}
+ if(["customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"].includes(event.type)){const status=obj.status;const plan=event.type==="customer.subscription.deleted"||!["active","trialing"].includes(status)?"free":"pro";await client.query("UPDATE users SET plan=$1,stripe_subscription_id=$2 WHERE stripe_customer_id=$3",[plan,plan==="free"?null:obj.id,customer]);}
  await client.query("COMMIT"); return {received:true};
  } catch(e){await client.query("ROLLBACK");throw e;} finally{client.release();}
 }
