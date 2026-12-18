@@ -117,3 +117,37 @@ export async function listUserJobs(userId){const rows=(await query("SELECT id,pr
 
 export async function getUserApp(id,userId){const {rows}=await query("SELECT id,name,prompt,spec,files,status,created_at FROM app_projects WHERE id=$1 AND user_id=$2",[id,userId]);return rows[0]||null;}
 export async function listAgentRuns(userId){return (await query("SELECT id,goal,status,created_at,updated_at FROM agent_runs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[userId])).rows;}
+
+
+export async function createCheckout(user, priceId, successUrl, cancelUrl) {
+ if (!stripe) throw Object.assign(new Error("Stripe is not configured"), { status:503 });
+ if (!user?.id) throw Object.assign(new Error("Authenticated user is required"), { status:401 });
+ const configuredPrice = process.env.STRIPE_PRICE_PRO;
+ if (!configuredPrice) throw Object.assign(new Error("STRIPE_PRICE_PRO is not configured"), { status:503 });
+ if (priceId && priceId !== configuredPrice) throw Object.assign(new Error("Unapproved subscription price"), { status:400 });
+ const base = process.env.APP_BASE_URL;
+ if (!base) throw Object.assign(new Error("APP_BASE_URL is not configured"), { status:503 });
+ let success, cancel, appOrigin;
+ try {
+  appOrigin = new URL(base).origin;
+  success = new URL(successUrl);
+  cancel = new URL(cancelUrl);
+ } catch {
+  throw Object.assign(new Error("Valid checkout return URLs are required"), { status:400 });
+ }
+ if (success.origin !== appOrigin || cancel.origin !== appOrigin || (process.env.NODE_ENV === "production" && (success.protocol !== "https:" || cancel.protocol !== "https:"))) {
+  throw Object.assign(new Error("Checkout return URLs must use the configured application origin"), { status:400 });
+ }
+ if (!success.searchParams.has("session_id")) success.searchParams.set("session_id", "{CHECKOUT_SESSION_ID}");
+ const session = await stripe.checkout.sessions.create({
+  mode:"subscription",
+  line_items:[{price:configuredPrice,quantity:1}],
+  success_url:success.toString(),
+  cancel_url:cancel.toString(),
+  client_reference_id:user.id,
+  ...(user.stripe_customer_id ? {customer:user.stripe_customer_id} : {customer_email:user.email}),
+  metadata:{userId:user.id},
+  subscription_data:{metadata:{userId:user.id}}
+ });
+ return {id:session.id,url:session.url};
+}
