@@ -7,7 +7,8 @@ A unified Arabic/English AI workspace for model discovery, multi-provider chat, 
 - Dynamic OpenRouter model catalog and direct chat adapters for OpenAI, Anthropic, Google Gemini, and OpenAI-compatible gateways.
 - Replicate image, audio, and video job submission with PostgreSQL job persistence, signed webhooks, status polling, and optional S3-compatible durable media storage.
 - PostgreSQL-backed account registration/login, scrypt password hashes, signed expiring sessions, project history, and usage records.
-- Monthly per-plan quotas for authenticated inference workflows.
+- Configurable monthly per-plan quotas; set `USAGE_QUOTAS_ENABLED=false` to disable quota blocking while retaining usage metering.
+- Optional PostHog event capture for usage, media-generation starts, and agent-run completion; no prompts or generated content are sent.
 - Stripe subscription checkout and idempotent subscription lifecycle webhooks.
 - Independent Vite + React + TypeScript application scaffold generator. Generated source files are returned and persisted as project artifacts.
 - Five-stage cooperative agent workflow: planner, researcher, architect, critic, and integrator.
@@ -38,6 +39,8 @@ A unified Arabic/English AI workspace for model discovery, multi-provider chat, 
 - `AUTH_SECRET`: minimum 32-character signing secret.
 - `SESSION_TTL_SECONDS`: session lifetime; defaults to 30 days.
 - `FREE_MONTHLY_UNITS`, `PRO_MONTHLY_UNITS`, `TEAM_MONTHLY_UNITS`: monthly usage limits.
+- `USAGE_QUOTAS_ENABLED=false`: disable monthly quota enforcement without disabling usage recording.
+- `POSTHOG_PROJECT_API_KEY`, `POSTHOG_HOST`: optional PostHog event ingestion.
 - `AUTO_MIGRATE=1`: apply schema migration at server startup; alternatively run `npm run db:migrate`.
 
 ### Media callbacks
@@ -80,6 +83,7 @@ Browser UI
   -> Provider adapters (OpenRouter, OpenAI, Anthropic, Gemini, Replicate)
   -> App builder and cooperative agent workflow
   -> Stripe subscriptions and provider webhooks
+  -> Optional PostHog event analytics
 ```
 
 ## Operational boundaries
