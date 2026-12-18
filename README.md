@@ -1,70 +1,89 @@
 # Omnimind AI Platform
 
-A unified AI workspace for discovering and routing models across text, reasoning, image, audio, video, and software-generation workflows.
+A unified Arabic/English AI workspace for model discovery, multi-provider chat, media generation, app scaffolding, and cooperative AI workflows.
 
-## Product direction
+## Implemented modules
 
-Omnimind is a multi-provider orchestration layer, not a claim that every third-party model is physically hosted by this repository. Models run through their official APIs, model marketplaces, or user-managed inference endpoints. Provider credentials remain server-side.
-
-### Capabilities in this foundation
-
-- Unified chat API with OpenRouter, OpenAI-compatible endpoints, Anthropic, and Google Gemini adapters.
-- Dynamic OpenRouter model discovery plus a curated capability registry.
-- Replicate task submission foundation for image, audio, and video models.
-- Provider readiness reporting without exposing credentials.
-- Arabic/English-ready responsive workspace UI.
-- Health endpoint, request limits, security headers, and environment-based secrets.
+- Dynamic OpenRouter model catalog and direct chat adapters for OpenAI, Anthropic, Google Gemini, and OpenAI-compatible gateways.
+- Replicate image, audio, and video job submission with PostgreSQL job persistence, signed webhooks, and status polling.
+- PostgreSQL-backed account registration/login, scrypt password hashes, signed expiring sessions, project history, and usage records.
+- Monthly per-plan quotas for authenticated inference workflows.
+- Stripe subscription checkout and idempotent subscription lifecycle webhooks.
+- Independent Vite + React + TypeScript application scaffold generator. Generated source files are returned and persisted as project artifacts.
+- Five-stage cooperative agent workflow: planner, researcher, architect, critic, and integrator.
+- Arabic RTL responsive interface with account controls, media polling, application export, and usage display.
 
 ## Quick start
 
-1. Install Node.js 22 or later.
-2. Copy `.env.example` to `.env`.
-3. Add at least one provider key (OpenRouter is the easiest way to access a broad catalog).
-4. Run `npm install`.
-5. Run `npm run check` and `npm start`.
-6. Open http://localhost:3000.
+1. Use Node.js 22 or later and PostgreSQL 14 or later.
+2. Create a PostgreSQL database.
+3. Copy `.env.example` to `.env`.
+4. Set `DATABASE_URL` and a cryptographically random `AUTH_SECRET` of at least 32 characters.
+5. Configure at least one model provider key (OpenRouter is the broadest starting point).
+6. Run `npm install`, `npm run db:migrate`, `npm run check`, `npm test`, then `npm start`.
+7. Open `http://localhost:3000`, create an account, and start using the workspace.
 
-## Provider configuration
+## Environment
 
-- `OPENROUTER_API_KEY`: model discovery and multi-provider chat access.
+### Model providers
+
+- `OPENROUTER_API_KEY`: dynamic model discovery and multi-provider chat routing.
 - `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`: direct chat adapters.
-- `REPLICATE_API_TOKEN`: hosted image/audio/video model predictions.
-- `FAL_KEY`, `HF_TOKEN`: reserved for dedicated adapters in the next integration phase.
-- `OPENAI_COMPATIBLE_BASE_URL` and `OPENAI_COMPATIBLE_API_KEY`: connect any OpenAI-compatible gateway.
+- `OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_API_KEY`: custom compatible gateways.
+- `REPLICATE_API_TOKEN`: image/audio/video inference.
 
-Never commit `.env`, API keys, provider tokens, or customer data.
+### Identity and database
+
+- `DATABASE_URL`: PostgreSQL connection string.
+- `AUTH_SECRET`: minimum 32-character signing secret.
+- `SESSION_TTL_SECONDS`: session lifetime; defaults to 30 days.
+- `FREE_MONTHLY_UNITS`, `PRO_MONTHLY_UNITS`, `TEAM_MONTHLY_UNITS`: monthly usage limits.
+- `AUTO_MIGRATE=1`: apply schema migration at server startup; alternatively run `npm run db:migrate`.
+
+### Media callbacks
+
+- `APP_BASE_URL`: public HTTPS origin for callbacks.
+- `REPLICATE_WEBHOOK_SIGNING_SECRET`: retrieve from Replicate's default webhook signing-secret endpoint.
+- Replicate webhooks are signature-checked and timestamp-limited; job polling remains available as a fallback.
+
+### Billing
+
+- `STRIPE_SECRET_KEY`: Stripe secret key.
+- `STRIPE_WEBHOOK_SECRET`: signing secret for the Stripe webhook endpoint.
+- `STRIPE_PRICE_PRO`: configure the subscription Price ID in Stripe and supply it in the UI.
+- `BILLING_SUCCESS_URL`, `BILLING_CANCEL_URL`: checkout return URLs.
+
+Never commit `.env`, provider credentials, webhook secrets, or customer data.
 
 ## API
 
-- `GET /api/health`
-- `GET /api/providers`
-- `GET /api/models?modality=text`
-- `POST /api/chat` — `{ provider, model, messages, temperature, max_tokens }`
-- `POST /api/generate` — `{ provider: "replicate", model: "owner/model", input: {...} }`
+All routes below except health, providers, models, registration, login, and signed webhooks require a Bearer session token.
+
+- `GET /api/health`, `GET /api/providers`, `GET /api/models?modality=text`
+- `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`
+- `POST /api/chat` — multi-provider chat; metered against monthly quota.
+- `POST /api/generate` — `{provider:"replicate",model:"owner/model",modality:"image|audio|video",input:{prompt:"..."}}`
+- `GET /api/generate/:id`, `GET /api/generate` — poll or list saved media jobs.
+- `POST /api/apps/generate`, `GET /api/apps` — generate and list application projects.
+- `POST /api/agents/run` — run the cooperative five-agent workflow.
+- `GET /api/usage` — monthly plan usage.
+- `POST /api/billing/checkout` — create a Stripe subscription Checkout session.
+- `POST /api/webhooks/replicate`, `POST /api/webhooks/stripe` — signed callbacks.
+- `POST /api/admin/migrate` — optional protected migration endpoint using `MIGRATION_TOKEN`.
 
 ## Architecture
 
 ```
 Browser UI
-   |
-Express API + validation + rate limits
-   |
-Model registry / capability router
-   |---- OpenRouter (dynamic model catalog + chat)
-   |---- OpenAI / Anthropic / Gemini (direct adapters)
-   |---- OpenAI-compatible gateways
-   |---- Replicate (async multimodal predictions)
-   |---- Future adapters: fal.ai / Hugging Face / self-hosted vLLM
+  -> Express API / validation / rate limits
+  -> PostgreSQL (users, sessions, jobs, projects, agent runs, usage, billing events)
+  -> Provider adapters (OpenRouter, OpenAI, Anthropic, Gemini, Replicate)
+  -> App builder and cooperative agent workflow
+  -> Stripe subscriptions and provider webhooks
 ```
 
-## Important deployment notes
+## Operational boundaries
 
-This is an integration foundation. Actual availability depends on provider account access, model permissions, billing, regional availability, and configured secrets. Async generation providers return job IDs; production deployments must add durable job storage, webhooks/polling, user authentication, quotas, billing, and object storage before public launch.
+The code now contains working integration paths, but actual inference and subscription activation require valid third-party credentials, enabled billing, configured webhooks, and a reachable deployment. Replicate output URLs are provider-hosted artifacts; production should copy generated media to durable object storage before the provider retention window expires. App generation creates source files and a JSON bundle; running generated code safely requires an isolated build/sandbox worker and is not performed by this API. The agent workflow is a sequential five-role LLM orchestration, not an unrestricted code-execution agent.
 
-## Roadmap
-
-1. Complete provider adapters and integration tests.
-2. Add durable generation jobs, media storage, and webhook callbacks.
-3. Add authentication, organizations, quotas, usage metering, and billing.
-4. Add agent workflows and app-builder sandbox workers.
-5. Add observability, moderation, abuse controls, and production deployment.
+FAL and Hugging Face are currently readiness placeholders, not active inference adapters. Organizations/RBAC, persistent object storage, sandboxed app builds, queue-backed long-running agents, cost reconciliation, and production deployment remain future hardening work.
