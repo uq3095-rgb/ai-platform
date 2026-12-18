@@ -1,18 +1,24 @@
 {
-  "name": "ai-platform",
-  "version": "1.0.0",
-  "description": "Advanced AI Generation Platform",
-  "main": "server.js",
+  "name": "omnimind-ai-platform",
+  "version": "0.2.0",
+  "private": true,
   "type": "module",
+  "description": "Unified multi-provider AI platform for chat, image, audio, video and app-generation workflows",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
+    "dev": "node --watch server.js",
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "check": "node --check server.js && node --check src/providers.js && node --check public/app.js",
+    "test": "node --test"
   },
   "dependencies": {
-    "express": "^4.21.2",
     "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "axios": "^1.7.2",
-    "uuid": "^9.0.1"
-  }
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0"
+  },
+  "devDependencies": {}
 }
