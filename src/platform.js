@@ -85,12 +85,13 @@ export async function recordUsage(userId,{kind,provider,model,units=1,cost=0,met
 export async function usageSummary(userId){ const {rows}=await query("SELECT COALESCE(SUM(units),0)::int AS used,COALESCE(SUM(estimated_cost),0)::float AS estimated_cost FROM usage_events WHERE user_id=$1 AND created_at>=date_trunc('month',now())",[userId]); const plan=(await query("SELECT plan FROM users WHERE id=$1",[userId])).rows[0]?.plan||"free"; return {...rows[0],plan,limit:limits[plan]??limits.free}; }
 export async function createCheckout(user,priceId,successUrl,cancelUrl){
  if(!stripe) throw Object.assign(new Error("Stripe is not configured"),{status:503});
- const selectedPrice=priceId||process.env.STRIPE_PRICE_PRO;
- if(!selectedPrice||!String(selectedPrice).startsWith("price_")) throw Object.assign(new Error("Set STRIPE_PRICE_PRO or provide a valid Stripe price ID"),{status:400});
+ const selectedPrice=process.env.STRIPE_PRICE_PRO;
+ if(!selectedPrice||!String(selectedPrice).startsWith("price_")) throw Object.assign(new Error("Set STRIPE_PRICE_PRO to the approved subscription price"),{status:503});
+ if(priceId && priceId!==selectedPrice) throw Object.assign(new Error("Requested subscription price is not allowed"),{status:400});
  if(!successUrl||!cancelUrl) throw Object.assign(new Error("Billing success and cancel URLs must be configured"),{status:400});
  let customer=user.stripe_customer_id;
  if(!customer){ const c=await stripe.customers.create({email:user.email,name:user.name,metadata:{userId:user.id}}); customer=c.id; await query("UPDATE users SET stripe_customer_id=$1 WHERE id=$2",[customer,user.id]); }
- const session=await stripe.checkout.sessions.create({mode:"subscription",customer,line_items:[{price:selectedPrice,quantity:1}],success_url:successUrl,cancel_url:cancelUrl,client_reference_id:user.id,metadata:{userId:user.id}});
+ const session=await stripe.checkout.sessions.create({mode:"subscription",customer,line_items:[{price:selectedPrice,quantity:1}],success_url:successUrl,cancel_url:cancelUrl,client_reference_id:user.id,metadata:{userId:user.id},subscription_data:{metadata:{userId:user.id}}});
  return {url:session.url,id:session.id};
 }
 export async function billingWebhook(raw,signature){
@@ -98,9 +99,9 @@ export async function billingWebhook(raw,signature){
  const event=stripe.webhooks.constructEvent(raw,signature,process.env.STRIPE_WEBHOOK_SECRET);
  const client=await pool.connect();
  try { await client.query("BEGIN"); const inserted=await client.query("INSERT INTO billing_events(id,event_type) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING id",[event.id,event.type]); if(!inserted.rowCount){await client.query("COMMIT");return {received:true,duplicate:true};}
- const obj=event.data.object; const customer=obj.customer; const userId=obj.metadata?.userId||obj.client_reference_id;
+ const obj=event.data.object; const customer=typeof obj.customer==="string"?obj.customer:obj.customer?.id; const userId=obj.metadata?.userId||obj.client_reference_id;
  if(event.type==="checkout.session.completed" && userId){await client.query("UPDATE users SET stripe_customer_id=$1,stripe_subscription_id=$2 WHERE id=$3",[customer,obj.subscription,userId]);}
- if(["customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"].includes(event.type)){const status=obj.status;const plan=event.type==="customer.subscription.deleted"||!["active","trialing"].includes(status)?"free":"pro";await client.query("UPDATE users SET plan=$1,stripe_subscription_id=$2 WHERE stripe_customer_id=$3",[plan,plan==="free"?null:obj.id,customer]);}
+ if(["customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"].includes(event.type)){const status=obj.status;const plan=event.type==="customer.subscription.deleted"||!["active","trialing"].includes(status)?"free":"pro";await client.query("UPDATE users SET stripe_customer_id=COALESCE(stripe_customer_id,$1),plan=$2,stripe_subscription_id=$3 WHERE stripe_customer_id=$1 OR id=$4",[customer,plan,plan==="free"?null:obj.id,userId||null]);}
  await client.query("COMMIT"); return {received:true};
  } catch(e){await client.query("ROLLBACK");throw e;} finally{client.release();}
 }
