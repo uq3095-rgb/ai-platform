@@ -5,7 +5,7 @@ import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { chat, featuredModels, generateWithReplicate, getReplicatePrediction, listModels, providerStatus } from "./src/providers.js";
-import { authenticate, optionalAuthenticate, register, login, logout, enforceQuota, recordUsage, usageSummary, createCheckout, billingWebhook, saveJob, getJob, updateJobByExternal, saveApp, saveAgentRun, listUserApps, listUserJobs, migrate, dbReady } from "./src/platform.js";
+import { authenticate, register, login, logout, enforceQuota, recordUsage, usageSummary, createCheckout, billingWebhook, saveJob, getJob, updateJobByExternal, listUserApps, listUserJobs, migrate, dbReady, query } from "./src/platform.js";
 import { buildApplication, runAgentTeam } from "./src/workflows.js";
 
 const app = express();
@@ -52,7 +52,7 @@ app.post("/api/auth/login",async(req,res,next)=>{try{res.json(await login(req.bo
 app.get("/api/auth/me",authenticate,(req,res)=>res.json({user:req.user}));
 app.post("/api/auth/logout",authenticate,logout);
 
-app.post("/api/chat",optionalAuthenticate,async(req,res,next)=>{
+app.post("/api/chat",authenticate,enforceQuota,async(req,res,next)=>{
  try{
   const {provider,model,messages,temperature,max_tokens}=req.body||{};
   if(!Array.isArray(messages)||messages.length===0||messages.length>80)return res.status(400).json({error:"messages must contain between 1 and 80 items"});
@@ -96,7 +96,7 @@ app.post("/api/agents/run",authenticate,enforceQuota,async(req,res,next)=>{
 });
 app.get("/api/usage",authenticate,async(req,res,next)=>{try{res.json(await usageSummary(req.user.id));}catch(e){next(e);}});
 app.post("/api/billing/checkout",authenticate,async(req,res,next)=>{
- try{const {priceId,successUrl,cancelUrl}=req.body||{};const user={...req.user,stripe_customer_id:(await (await import("./src/platform.js")).query("SELECT stripe_customer_id FROM users WHERE id=$1",[req.user.id])).rows[0]?.stripe_customer_id};res.json(await createCheckout(user,priceId,successUrl||process.env.BILLING_SUCCESS_URL||"",cancelUrl||process.env.BILLING_CANCEL_URL||""));}catch(e){next(e);}
+ try{const {priceId,successUrl,cancelUrl}=req.body||{};const user={...req.user,stripe_customer_id:(await query("SELECT stripe_customer_id FROM users WHERE id=$1",[req.user.id])).rows[0]?.stripe_customer_id};res.json(await createCheckout(user,priceId,successUrl||process.env.BILLING_SUCCESS_URL||"",cancelUrl||process.env.BILLING_CANCEL_URL||""));}catch(e){next(e);}
 });
 app.post("/api/admin/migrate",async(req,res,next)=>{
  const secret=process.env.MIGRATION_TOKEN;
