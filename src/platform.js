@@ -85,10 +85,12 @@ export async function recordUsage(userId,{kind,provider,model,units=1,cost=0,met
 export async function usageSummary(userId){ const {rows}=await query("SELECT COALESCE(SUM(units),0)::int AS used,COALESCE(SUM(estimated_cost),0)::float AS estimated_cost FROM usage_events WHERE user_id=$1 AND created_at>=date_trunc('month',now())",[userId]); const plan=(await query("SELECT plan FROM users WHERE id=$1",[userId])).rows[0]?.plan||"free"; return {...rows[0],plan,limit:limits[plan]??limits.free}; }
 export async function createCheckout(user,priceId,successUrl,cancelUrl){
  if(!stripe) throw Object.assign(new Error("Stripe is not configured"),{status:503});
- if(!priceId||!String(priceId).startsWith("price_")) throw Object.assign(new Error("A valid Stripe price ID is required"),{status:400});
+ const selectedPrice=priceId||process.env.STRIPE_PRICE_PRO;
+ if(!selectedPrice||!String(selectedPrice).startsWith("price_")) throw Object.assign(new Error("Set STRIPE_PRICE_PRO or provide a valid Stripe price ID"),{status:400});
+ if(!successUrl||!cancelUrl) throw Object.assign(new Error("Billing success and cancel URLs must be configured"),{status:400});
  let customer=user.stripe_customer_id;
  if(!customer){ const c=await stripe.customers.create({email:user.email,name:user.name,metadata:{userId:user.id}}); customer=c.id; await query("UPDATE users SET stripe_customer_id=$1 WHERE id=$2",[customer,user.id]); }
- const session=await stripe.checkout.sessions.create({mode:"subscription",customer,line_items:[{price:priceId,quantity:1}],success_url:successUrl,cancel_url:cancelUrl,client_reference_id:user.id,metadata:{userId:user.id}});
+ const session=await stripe.checkout.sessions.create({mode:"subscription",customer,line_items:[{price:selectedPrice,quantity:1}],success_url:successUrl,cancel_url:cancelUrl,client_reference_id:user.id,metadata:{userId:user.id}});
  return {url:session.url,id:session.id};
 }
 export async function billingWebhook(raw,signature){
