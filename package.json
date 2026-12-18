@@ -11,14 +11,17 @@
     "dev": "node --watch server.js",
     "start": "node server.js",
     "check": "node --check server.js && node --check src/providers.js && node --check public/app.js",
-    "test": "node --test"
+    "test": "node --test",
+    "db:migrate": "node scripts/migrate.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.0",
-    "helmet": "^8.0.0"
+    "helmet": "^8.0.0",
+    "pg": "^8.16.3",
+    "stripe": "^18.5.0"
   },
   "devDependencies": {}
 }
