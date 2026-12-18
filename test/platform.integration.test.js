@@ -7,6 +7,17 @@ process.env.AUTH_SECRET ||= "ci-test-secret-with-more-than-thirty-two-characters
 
 const platform = await import("../src/platform.js");
 
+test("protected middleware rejects missing bearer tokens", async () => {
+  let nextCalled = false;
+  let statusCode = 200;
+  let payload;
+  const response = { status(code) { statusCode = code; return this; }, json(body) { payload = body; return this; } };
+  await platform.authenticate({headers:{}}, response, () => { nextCalled = true; });
+  assert.equal(nextCalled, false);
+  assert.equal(statusCode, 401);
+  assert.equal(payload.error, "Authentication required");
+});
+
 test("PostgreSQL migration, account registration, login, sessions and usage metering", async () => {
   await platform.migrate();
   const email = `ci-${randomUUID()}@example.test`;
