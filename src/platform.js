@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import pg from "pg";
 import Stripe from "stripe";
 import { persistMediaOutput, resolveMediaOutput } from "./storage.js";
+import { track } from "./telemetry.js";
 
 const scrypt = promisify(scryptCb);
 const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString:process.env.DATABASE_URL, ssl:process.env.PGSSL === "disable" ? false : process.env.NODE_ENV === "production" ? { rejectUnauthorized:process.env.PGSSL_REJECT_UNAUTHORIZED !== "false" } : undefined, max:Number(process.env.DB_POOL_MAX || 10) }) : null;
@@ -77,23 +78,14 @@ export async function authenticate(req,res,next){
 }
 export async function logout(req,res){ const token=(req.headers.authorization||"").replace(/^Bearer\s+/i,""); if(token){const hash=createHmac("sha256",process.env.AUTH_SECRET||"").update(token).digest("hex"); await query("DELETE FROM sessions WHERE token_hash=$1",[hash]);} res.json({ok:true}); }
 const limits={free:Number(process.env.FREE_MONTHLY_UNITS||100),pro:Number(process.env.PRO_MONTHLY_UNITS||5000),team:Number(process.env.TEAM_MONTHLY_UNITS||25000)};
+export function usageQuotasEnabled(){return !["0","false","off","no"].includes(String(process.env.USAGE_QUOTAS_ENABLED??"true").toLowerCase());}
 export async function enforceQuota(req,res,next){
- try { const {rows}=await query("SELECT COALESCE(SUM(units),0)::int AS used FROM usage_events WHERE user_id=$1 AND created_at>=date_trunc('month',now())",[req.user.id]); const used=rows[0].used; const limit=limits[req.user.plan]??limits.free; if(used>=limit) return res.status(429).json({error:"Monthly usage limit reached",usage:{used,limit,plan:req.user.plan}}); req.quota={used,limit,remaining:limit-used}; next(); }
+ if(!usageQuotasEnabled()){req.quota={enabled:false,unlimited:true};return next();}
+ try { const {rows}=await query("SELECT COALESCE(SUM(units),0)::int AS used FROM usage_events WHERE user_id=$1 AND created_at>=date_trunc('month',now())",[req.user.id]); const used=rows[0].used; const limit=limits[req.user.plan]??limits.free; if(used>=limit) return res.status(429).json({error:"Monthly usage limit reached",usage:{used,limit,plan:req.user.plan}}); req.quota={enabled:true,unlimited:false,used,limit,remaining:limit-used}; next(); }
  catch(e){next(e);}
 }
-export async function recordUsage(userId,{kind,provider,model,units=1,cost=0,metadata={}}){ if(!userId)return; await query("INSERT INTO usage_events(user_id,kind,provider,model,units,estimated_cost,metadata) VALUES($1,$2,$3,$4,$5,$6,$7)",[userId,kind,provider||null,model||null,units,cost,JSON.stringify(metadata)]); }
-export async function usageSummary(userId){ const {rows}=await query("SELECT COALESCE(SUM(units),0)::int AS used,COALESCE(SUM(estimated_cost),0)::float AS estimated_cost FROM usage_events WHERE user_id=$1 AND created_at>=date_trunc('month',now())",[userId]); const plan=(await query("SELECT plan FROM users WHERE id=$1",[userId])).rows[0]?.plan||"free"; return {...rows[0],plan,limit:limits[plan]??limits.free}; }
-export async function createCheckout(user,priceId,successUrl,cancelUrl){
- if(!stripe) throw Object.assign(new Error("Stripe is not configured"),{status:503});
- const selectedPrice=process.env.STRIPE_PRICE_PRO;
- if(!selectedPrice||!String(selectedPrice).startsWith("price_")) throw Object.assign(new Error("Set STRIPE_PRICE_PRO to the approved subscription price"),{status:503});
- if(priceId && priceId!==selectedPrice) throw Object.assign(new Error("Requested subscription price is not allowed"),{status:400});
- if(!successUrl||!cancelUrl) throw Object.assign(new Error("Billing success and cancel URLs must be configured"),{status:400});
- let customer=user.stripe_customer_id;
- if(!customer){ const c=await stripe.customers.create({email:user.email,name:user.name,metadata:{userId:user.id}}); customer=c.id; await query("UPDATE users SET stripe_customer_id=$1 WHERE id=$2",[customer,user.id]); }
- const session=await stripe.checkout.sessions.create({mode:"subscription",customer,line_items:[{price:selectedPrice,quantity:1}],success_url:successUrl,cancel_url:cancelUrl,client_reference_id:user.id,metadata:{userId:user.id},subscription_data:{metadata:{userId:user.id}}});
- return {url:session.url,id:session.id};
-}
+export async function recordUsage(userId,{kind,provider,model,units=1,cost=0,metadata={}}){ if(!userId)return; await query("INSERT INTO usage_events(user_id,kind,provider,model,units,estimated_cost,metadata) VALUES($1,$2,$3,$4,$5,$6,$7)",[userId,kind,provider||null,model||null,units,cost,JSON.stringify(metadata)]); void track("omnimind_usage_recorded",userId,{kind,provider,model,units,estimated_cost:cost}); }
+export async function usageSummary(userId){ const {rows}=await query("SELECT COALESCE(SUM(units),0)::int AS used,COALESCE(SUM(estimated_cost),0)::float AS estimated_cost FROM usage_events WHERE user_id=$1 AND created_at>=date_trunc('month',now())",[userId]); const plan=(await query("SELECT plan FROM users WHERE id=$1",[userId])).rows[0]?.plan||"free"; const quotas_enabled=usageQuotasEnabled(); return {...rows[0],plan,quotas_enabled,unlimited:!quotas_enabled,limit:quotas_enabled?(limits[plan]??limits.free):null}; }
 export async function billingWebhook(raw,signature){
  if(!stripe) throw Object.assign(new Error("Stripe is not configured"),{status:503});
  const event=stripe.webhooks.constructEvent(raw,signature,process.env.STRIPE_WEBHOOK_SECRET);
@@ -105,7 +97,7 @@ export async function billingWebhook(raw,signature){
  await client.query("COMMIT"); return {received:true};
  } catch(e){await client.query("ROLLBACK");throw e;} finally{client.release();}
 }
-export async function saveJob(job){ const {rows}=await query("INSERT INTO generation_jobs(user_id,provider,model,modality,external_id,status,input,output) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *",[job.userId||null,job.provider,job.model,job.modality,job.externalId,job.status||"starting",JSON.stringify(job.input||{}),job.output?JSON.stringify(job.output):null]); return rows[0]; }
+export async function saveJob(job){ const {rows}=await query("INSERT INTO generation_jobs(user_id,provider,model,modality,external_id,status,input,output) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *",[job.userId||null,job.provider,job.model,job.modality,job.externalId,job.status||"starting",JSON.stringify(job.input||{}),job.output?JSON.stringify(job.output):null]); if(job.userId) void track("omnimind_generation_started",job.userId,{provider:job.provider,model:job.model,modality:job.modality}); return rows[0]; }
 export async function getJob(id,userId){ const {rows}=await query("SELECT id,provider,model,modality,external_id,status,output,error,logs,created_at,updated_at FROM generation_jobs WHERE id=$1 AND user_id=$2",[id,userId]); if(!rows[0])return null; rows[0].output=await resolveMediaOutput(rows[0].output); return rows[0]; }
 export async function updateJobByExternal(externalId,data){
  const {rows}=await query("SELECT user_id,status FROM generation_jobs WHERE external_id=$1",[externalId]);

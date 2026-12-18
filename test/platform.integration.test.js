@@ -37,3 +37,29 @@ test("PostgreSQL migration, account registration, login, sessions and usage mete
 });
 
 after(async()=>{await platform.closeDb();});
+
+test("monthly usage quotas can be disabled without disabling usage tracking", async () => {
+  const previous = process.env.USAGE_QUOTAS_ENABLED;
+  process.env.USAGE_QUOTAS_ENABLED = "false";
+  try {
+    assert.equal(platform.usageQuotasEnabled(), false);
+    const req = { user: { id: randomUUID(), plan: "free" } };
+    let nextCalled = false;
+    let statusCode = 200;
+    const res = { status(code) { statusCode = code; return this; }, json() { throw new Error("Quota must be bypassed"); } };
+    await platform.enforceQuota(req, res, () => { nextCalled = true; });
+    assert.equal(nextCalled, true);
+    assert.equal(statusCode, 200);
+    assert.deepEqual(req.quota, { enabled: false, unlimited: true });
+  } finally {
+    if (previous === undefined) delete process.env.USAGE_QUOTAS_ENABLED;
+    else process.env.USAGE_QUOTAS_ENABLED = previous;
+  }
+});
+
+test("monthly usage quotas remain enabled by default", () => {
+  const previous = process.env.USAGE_QUOTAS_ENABLED;
+  delete process.env.USAGE_QUOTAS_ENABLED;
+  try { assert.equal(platform.usageQuotasEnabled(), true); }
+  finally { if (previous !== undefined) process.env.USAGE_QUOTAS_ENABLED = previous; }
+});
