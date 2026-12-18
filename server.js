@@ -1,9 +1,12 @@
 import "dotenv/config";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
-import { chat, featuredModels, generateWithReplicate, listModels, providerStatus } from "./src/providers.js";
+import { chat, featuredModels, generateWithReplicate, getReplicatePrediction, listModels, providerStatus } from "./src/providers.js";
+import { authenticate, optionalAuthenticate, register, login, logout, enforceQuota, recordUsage, usageSummary, createCheckout, billingWebhook, saveJob, getJob, updateJobByExternal, saveApp, saveAgentRun, listUserApps, listUserJobs, migrate, dbReady } from "./src/platform.js";
+import { buildApplication, runAgentTeam } from "./src/workflows.js";
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -11,37 +14,99 @@ app.disable("x-powered-by");
 if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy:false }));
 const allowedOrigins = (process.env.APP_ORIGIN || "").split(",").map(x => x.trim()).filter(Boolean);
-if (allowedOrigins.length) app.use(cors({ origin: allowedOrigins }));
-app.use(express.json({ limit:`${Number(process.env.MAX_BODY_MB || 2)}mb` }));
-app.use(rateLimit({ windowMs:Number(process.env.RATE_LIMIT_WINDOW_MS || 60000), max:Number(process.env.RATE_LIMIT_MAX || 60), standardHeaders:true, legacyHeaders:false }));
+if (allowedOrigins.length) app.use(cors({ origin:allowedOrigins, credentials:true }));
+const limiter=rateLimit({windowMs:Number(process.env.RATE_LIMIT_WINDOW_MS||60000),max:Number(process.env.RATE_LIMIT_MAX||60),standardHeaders:true,legacyHeaders:false});
+app.use(limiter);
+
+function verifyReplicateWebhook(req){
+ const secret=process.env.REPLICATE_WEBHOOK_SIGNING_SECRET;
+ if(!secret) return false;
+ const id=req.headers["webhook-id"], timestamp=req.headers["webhook-timestamp"], signatures=req.headers["webhook-signature"];
+ if(!id||!timestamp||!signatures||!/^\d+$/.test(timestamp)||Math.abs(Date.now()/1000-Number(timestamp))>300)return false;
+ const key=Buffer.from(secret.replace(/^whsec_/,""),"base64");
+ const signed=`${id}.${timestamp}.${req.body.toString("utf8")}`;
+ const expected=createHmac("sha256",key).update(signed).digest("base64");
+ return String(signatures).split(" ").some(item=>{const value=item.split(",")[1]||"";const a=Buffer.from(value);const b=Buffer.from(expected);return a.length===b.length&&timingSafeEqual(a,b);});
+}
+app.post("/api/webhooks/replicate",express.raw({type:"application/json",limit:"2mb"}),async(req,res,next)=>{
+ try{
+  if(!verifyReplicateWebhook(req))return res.status(401).json({error:"Invalid Replicate webhook signature"});
+  const prediction=JSON.parse(req.body.toString("utf8"));
+  if(!prediction.id||!["starting","processing","succeeded","failed","canceled"].includes(prediction.status))return res.status(400).json({error:"Invalid prediction payload"});
+  await updateJobByExternal(prediction.id,{status:prediction.status,output:prediction.output,error:prediction.error,logs:prediction.logs});
+  res.status(200).json({received:true});
+ }catch(e){next(e);}
+});
+app.post("/api/webhooks/stripe",express.raw({type:"application/json",limit:"1mb"}),async(req,res,next)=>{
+ try{const result=await billingWebhook(req.body,req.headers["stripe-signature"]);res.json(result);}catch(e){res.status(400).json({error:e.message});}
+});
+app.use(express.json({limit:`${Number(process.env.MAX_BODY_MB||2)}mb`}));
 app.use(express.static("public"));
 
-app.get("/api/health", (_req,res) => res.json({ ok:true, service:"omnimind-ai-platform", time:new Date().toISOString() }));
-app.get("/api/providers", (_req,res) => res.json({ providers:providerStatus() }));
-app.get("/api/models", async (req,res) => {
-  try { res.json({ models:await listModels({modality:req.query.modality}), featured:featuredModels.length }); }
-  catch (error) { res.status(502).json({error:error.message}); }
+app.get("/api/health",async(_req,res)=>res.json({ok:true,service:"omnimind-ai-platform",databaseConfigured:await dbReady(),time:new Date().toISOString()}));
+app.get("/api/providers",(_req,res)=>res.json({providers:providerStatus()}));
+app.get("/api/models",async(req,res)=>{try{res.json({models:await listModels({modality:req.query.modality}),featured:featuredModels.length});}catch(e){res.status(502).json({error:e.message});}});
+
+app.post("/api/auth/register",async(req,res,next)=>{try{const result=await register(req.body||{});res.status(201).json(result);}catch(e){next(e);}});
+app.post("/api/auth/login",async(req,res,next)=>{try{res.json(await login(req.body||{}));}catch(e){next(e);}});
+app.get("/api/auth/me",authenticate,(req,res)=>res.json({user:req.user}));
+app.post("/api/auth/logout",authenticate,logout);
+
+app.post("/api/chat",optionalAuthenticate,async(req,res,next)=>{
+ try{
+  const {provider,model,messages,temperature,max_tokens}=req.body||{};
+  if(!Array.isArray(messages)||messages.length===0||messages.length>80)return res.status(400).json({error:"messages must contain between 1 and 80 items"});
+  const result=await chat({provider,model,messages,temperature,max_tokens});
+  if(req.user)await recordUsage(req.user.id,{kind:"chat",provider:result.provider,model:result.model||model,metadata:{messageCount:messages.length}});
+  res.json(result);
+ }catch(e){next(e);}
 });
-app.post("/api/chat", async (req,res) => {
-  try {
-    const { provider, model, messages, temperature, max_tokens } = req.body || {};
-    if (!Array.isArray(messages) || messages.length === 0 || messages.length > 80) return res.status(400).json({error:"messages must contain between 1 and 80 items"});
-    const result = await chat({provider,model,messages,temperature,max_tokens});
-    res.json(result);
-  } catch (error) {
-    res.status(error.status && error.status < 500 ? error.status : 502).json({error:error.status && error.status < 500 ? error.message : "The selected AI provider could not complete the request"});
+app.post("/api/generate",authenticate,enforceQuota,async(req,res,next)=>{
+ try{
+  const {provider,model,input,modality="image"}=req.body||{};
+  if(provider!=="replicate")return res.status(400).json({error:"Replicate is the active asynchronous media adapter"});
+  if(!["image","audio","video"].includes(modality))return res.status(400).json({error:"modality must be image, audio, or video"});
+  const base=process.env.APP_BASE_URL||"";
+  const webhook=base.startsWith("https://")&&process.env.REPLICATE_WEBHOOK_SIGNING_SECRET?base.replace(/\/$/,"")+"/api/webhooks/replicate":undefined;
+  const submitted=await generateWithReplicate({model,input,webhook});
+  const job=await saveJob({userId:req.user.id,provider,model,modality,externalId:submitted.id,status:submitted.status,input});
+  await recordUsage(req.user.id,{kind:`media_${modality}`,provider,model,metadata:{jobId:job.id}});
+  res.status(202).json({id:job.id,externalId:submitted.id,status:submitted.status,modality,output:submitted.output||null});
+ }catch(e){next(e);}
+});
+app.get("/api/generate/:id",authenticate,async(req,res,next)=>{
+ try{
+  const job=await getJob(req.params.id,req.user.id);if(!job)return res.status(404).json({error:"Job not found"});
+  if(!["succeeded","failed","canceled"].includes(job.status)){
+   const prediction=await getReplicatePrediction(job.external_id);
+   await updateJobByExternal(prediction.id,{status:prediction.status,output:prediction.output,error:prediction.error,logs:prediction.logs});
+   const updated=await getJob(req.params.id,req.user.id);return res.json({...updated,external_id:undefined});
   }
+  res.json({...job,external_id:undefined});
+ }catch(e){next(e);}
 });
-app.post("/api/generate", async (req,res) => {
-  try {
-    const { provider, model, input } = req.body || {};
-    if (provider !== "replicate") return res.status(400).json({error:"Only the Replicate async adapter is enabled in this foundation"});
-    res.status(202).json(await generateWithReplicate({model,input}));
-  } catch (error) {
-    res.status(error.status || 400).json({error:error.message});
-  }
+app.get("/api/generate",authenticate,async(req,res,next)=>{try{res.json({jobs:await listUserJobs(req.user.id)});}catch(e){next(e);}});
+
+app.post("/api/apps/generate",authenticate,enforceQuota,async(req,res,next)=>{
+ try{const result=await buildApplication({user:req.user,provider:req.body?.provider,model:req.body?.model,prompt:req.body?.prompt});await recordUsage(req.user.id,{kind:"app_generation",provider:result.provider,model:result.model});res.status(201).json(result);}catch(e){next(e);}
 });
-app.use((err,_req,res,_next) => {
-  res.status(500).json({error:process.env.NODE_ENV === "production" ? "Internal server error" : err.message});
+app.get("/api/apps",authenticate,async(req,res,next)=>{try{res.json({apps:await listUserApps(req.user.id)});}catch(e){next(e);}});
+app.post("/api/agents/run",authenticate,enforceQuota,async(req,res,next)=>{
+ try{const result=await runAgentTeam({user:req.user,provider:req.body?.provider,model:req.body?.model,goal:req.body?.goal});await recordUsage(req.user.id,{kind:"agent_team",provider:req.body?.provider||"openrouter",model:req.body?.model,units:5});res.status(201).json(result);}catch(e){next(e);}
 });
-app.listen(port, () => console.log(`Omnimind AI Platform listening on :${port}`));
+app.get("/api/usage",authenticate,async(req,res,next)=>{try{res.json(await usageSummary(req.user.id));}catch(e){next(e);}});
+app.post("/api/billing/checkout",authenticate,async(req,res,next)=>{
+ try{const {priceId,successUrl,cancelUrl}=req.body||{};const user={...req.user,stripe_customer_id:(await (await import("./src/platform.js")).query("SELECT stripe_customer_id FROM users WHERE id=$1",[req.user.id])).rows[0]?.stripe_customer_id};res.json(await createCheckout(user,priceId,successUrl||process.env.BILLING_SUCCESS_URL||"",cancelUrl||process.env.BILLING_CANCEL_URL||""));}catch(e){next(e);}
+});
+app.post("/api/admin/migrate",async(req,res,next)=>{
+ const secret=process.env.MIGRATION_TOKEN;
+ if(!secret||req.headers["x-migration-token"]!==secret)return res.status(404).json({error:"Not found"});
+ try{await migrate();res.json({ok:true});}catch(e){next(e);}
+});
+
+app.use((err,_req,res,_next)=>{
+ const status=Number(err.status)||500;
+ res.status(status).json({error:status>=500&&process.env.NODE_ENV==="production"?"Internal server error":err.message||"Request failed"});
+});
+if(process.env.AUTO_MIGRATE==="1")migrate().then(()=>console.log("Database migrations applied")).catch(e=>{console.error("Database migration failed:",e.message);process.exitCode=1;});
+app.listen(port,()=>console.log(`Omnimind AI Platform listening on :${port}`));
