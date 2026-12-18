@@ -5,7 +5,7 @@ import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { chat, featuredModels, generateWithReplicate, getReplicatePrediction, listModels, providerStatus } from "./src/providers.js";
-import { authenticate, register, login, logout, enforceQuota, recordUsage, usageSummary, createCheckout, billingWebhook, saveJob, getJob, updateJobByExternal, listUserApps, listUserJobs, migrate, dbReady, query } from "./src/platform.js";
+import { authenticate, register, login, logout, enforceQuota, recordUsage, usageSummary, createCheckout, billingWebhook, saveJob, getJob, updateJobByExternal, listUserApps, listUserJobs, getUserApp, listAgentRuns, migrate, dbReady, query } from "./src/platform.js";
 import { buildApplication, runAgentTeam } from "./src/workflows.js";
 
 const app = express();
@@ -91,9 +91,11 @@ app.post("/api/apps/generate",authenticate,enforceQuota,async(req,res,next)=>{
  try{const result=await buildApplication({user:req.user,provider:req.body?.provider,model:req.body?.model,prompt:req.body?.prompt});await recordUsage(req.user.id,{kind:"app_generation",provider:result.provider,model:result.model});res.status(201).json(result);}catch(e){next(e);}
 });
 app.get("/api/apps",authenticate,async(req,res,next)=>{try{res.json({apps:await listUserApps(req.user.id)});}catch(e){next(e);}});
+app.get("/api/apps/:id",authenticate,async(req,res,next)=>{try{const project=await getUserApp(req.params.id,req.user.id);if(!project)return res.status(404).json({error:"Project not found"});res.json({project});}catch(e){next(e);}});
 app.post("/api/agents/run",authenticate,enforceQuota,async(req,res,next)=>{
  try{const result=await runAgentTeam({user:req.user,provider:req.body?.provider,model:req.body?.model,goal:req.body?.goal});await recordUsage(req.user.id,{kind:"agent_team",provider:req.body?.provider||"openrouter",model:req.body?.model,units:5});res.status(201).json(result);}catch(e){next(e);}
 });
+app.get("/api/agents",authenticate,async(req,res,next)=>{try{res.json({runs:await listAgentRuns(req.user.id)});}catch(e){next(e);}});
 app.get("/api/usage",authenticate,async(req,res,next)=>{try{res.json(await usageSummary(req.user.id));}catch(e){next(e);}});
 app.post("/api/billing/checkout",authenticate,async(req,res,next)=>{
  try{const {priceId,successUrl,cancelUrl}=req.body||{};const user={...req.user,stripe_customer_id:(await query("SELECT stripe_customer_id FROM users WHERE id=$1",[req.user.id])).rows[0]?.stripe_customer_id};res.json(await createCheckout(user,priceId,successUrl||process.env.BILLING_SUCCESS_URL||"",cancelUrl||process.env.BILLING_CANCEL_URL||""));}catch(e){next(e);}
