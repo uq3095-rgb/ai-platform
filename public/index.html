@@ -21,6 +21,7 @@
         <button class="nav-item" data-mode="video">▷ <span>توليد الفيديو</span></button>
         <button class="nav-item" data-mode="audio">♫ <span>الصوت</span></button>
         <button class="nav-item" data-mode="app">⌘ <span>إنشاء التطبيقات</span></button>
+        <button class="nav-item" data-mode="agents">✥ <span>فريق الوكلاء</span></button>
       </nav>
       <div class="side-label">النماذج</div>
       <div id="providerList" class="provider-list"></div>
@@ -31,6 +32,11 @@
         <div><div class="eyebrow">UNIFIED GENERATIVE INTELLIGENCE</div><h1 id="pageTitle">كل النماذج. مساحة واحدة.</h1></div>
         <div class="top-actions"><span class="plan">بوابة النماذج المتعددة</span><button id="refreshModels" class="icon-btn" title="تحديث النماذج">↻</button></div>
       </header>
+      <section id="accountPanel" class="account-panel">
+        <div class="account-fields"><label>البريد الإلكتروني<input id="authEmail" type="email" autocomplete="email" placeholder="name@example.com"></label><label>كلمة المرور<input id="authPassword" type="password" autocomplete="current-password" placeholder="12 حرفاً على الأقل"></label><label id="authNameWrap" class="hidden">الاسم<input id="authName" autocomplete="name" placeholder="اسمك"></label></div>
+        <div class="account-actions"><button id="loginButton" type="button">دخول</button><button id="registerButton" type="button">إنشاء حساب</button><button id="logoutButton" type="button" class="hidden">تسجيل الخروج</button><span id="accountStatus">استخدم حسابك لحفظ المشاريع وتشغيل الوكلاء والوسائط.</span></div>
+        <div class="billing-row"><input id="stripePrice" placeholder="Stripe Price ID (price_…)" aria-label="Stripe Price ID"><button id="upgradeButton" type="button">ترقية الاشتراك</button><span id="usageStatus"></span></div>
+      </section>
       <section class="workspace">
         <div class="intro" id="intro">
           <div class="orb">✳</div><p class="kicker">OMNIMIND AI</p>
@@ -49,7 +55,7 @@
         </form>
         <div id="mediaPanel" class="media-panel hidden">
           <label>معرّف نموذج Replicate<input id="replicateModel" placeholder="owner/model"></label>
-          <p class="muted">أدخل معرّف النموذج كما يظهر في Replicate. سيُعاد رقم المهمة وحالتها؛ يلزم استكمال التخزين والاستعلام عن الحالة في مرحلة الإنتاج.</p>
+          <p class="muted">أدخل معرّف نموذج Replicate (owner/model). تتطلب مهام الوسائط تسجيل الدخول، وتحفظ المنصة الحالة والنتائج في حسابك.</p>
         </div>
         <div id="notice" class="notice" role="status"></div>
       </section>
