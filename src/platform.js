@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS billing_events (
 );
 `;
 export async function dbReady(){ return Boolean(pool); }
-export async function migrate(){ if(!pool) throw new Error("DATABASE_URL is not configured"); await pool.query(schema); }
+export async function migrate(){ if(!pool) throw new Error("DATABASE_URL is not configured"); await pool.query("CREATE EXTENSION IF NOT EXISTS pgcrypto"); await pool.query(schema); }
 export async function query(text, params=[]){ if(!pool) { const e=new Error("Database is not configured; set DATABASE_URL"); e.status=503; throw e; } return pool.query(text,params); }
 const b64 = value => Buffer.from(JSON.stringify(value)).toString("base64url");
 function tokenFor(user, expires){ const head=b64({alg:"HS256",typ:"JWT"}); const body=b64({sub:user.id,email:user.email,role:user.role,exp:expires}); const data=head+"."+body; const secret=process.env.AUTH_SECRET; if(!secret || secret.length<32) throw new Error("AUTH_SECRET must contain at least 32 characters"); return data+"."+createHmac("sha256",secret).update(data).digest("base64url"); }
