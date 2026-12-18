@@ -112,3 +112,6 @@ export async function closeDb(){if(pool)await pool.end();}
 export async function listUserApps(userId){return (await query("SELECT id,name,status,created_at FROM app_projects WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[userId])).rows;}
 export async function listUserJobs(userId){return (await query("SELECT id,provider,model,modality,status,output,error,created_at,updated_at FROM generation_jobs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[userId])).rows;}
 
+
+export async function getUserApp(id,userId){const {rows}=await query("SELECT id,name,prompt,spec,files,status,created_at FROM app_projects WHERE id=$1 AND user_id=$2",[id,userId]);return rows[0]||null;}
+export async function listAgentRuns(userId){return (await query("SELECT id,goal,status,created_at,updated_at FROM agent_runs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[userId])).rows;}
