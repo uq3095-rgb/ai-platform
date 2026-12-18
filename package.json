@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "node --watch server.js",
     "start": "node server.js",
-    "check": "node --check server.js && node --check src/providers.js && node --check src/platform.js && node --check src/workflows.js && node --check public/app.js && node --check scripts/migrate.js",
+    "check": "node --check server.js && node --check src/providers.js && node --check src/platform.js && node --check src/workflows.js && node --check src/storage.js && node --check public/app.js && node --check scripts/migrate.js",
     "test": "node --test",
     "db:migrate": "node scripts/migrate.js"
   },
@@ -21,7 +21,9 @@
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
     "pg": "^8.16.3",
-    "stripe": "^18.5.0"
+    "stripe": "^18.5.0",
+    "@aws-sdk/client-s3": "^3.800.0",
+    "@aws-sdk/s3-request-presigner": "^3.800.0"
   },
   "devDependencies": {}
 }

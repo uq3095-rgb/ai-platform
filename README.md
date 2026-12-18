@@ -5,7 +5,7 @@ A unified Arabic/English AI workspace for model discovery, multi-provider chat, 
 ## Implemented modules
 
 - Dynamic OpenRouter model catalog and direct chat adapters for OpenAI, Anthropic, Google Gemini, and OpenAI-compatible gateways.
-- Replicate image, audio, and video job submission with PostgreSQL job persistence, signed webhooks, and status polling.
+- Replicate image, audio, and video job submission with PostgreSQL job persistence, signed webhooks, status polling, and optional S3-compatible durable media storage.
 - PostgreSQL-backed account registration/login, scrypt password hashes, signed expiring sessions, project history, and usage records.
 - Monthly per-plan quotas for authenticated inference workflows.
 - Stripe subscription checkout and idempotent subscription lifecycle webhooks.
@@ -84,6 +84,6 @@ Browser UI
 
 ## Operational boundaries
 
-The code now contains working integration paths, but actual inference and subscription activation require valid third-party credentials, enabled billing, configured webhooks, and a reachable deployment. Replicate output URLs are provider-hosted artifacts; production should copy generated media to durable object storage before the provider retention window expires. App generation creates source files and a JSON bundle; running generated code safely requires an isolated build/sandbox worker and is not performed by this API. The agent workflow is a sequential five-role LLM orchestration, not an unrestricted code-execution agent.
+The code now contains working integration paths, but actual inference and subscription activation require valid third-party credentials, enabled billing, configured webhooks, and a reachable deployment. Replicate output URLs can be copied to private S3-compatible object storage when the media storage credentials are configured. Without those credentials, provider-hosted URLs are returned unchanged. App generation creates source files and a JSON bundle; running generated code safely requires an isolated build/sandbox worker and is not performed by this API. The agent workflow is a sequential five-role LLM orchestration, not an unrestricted code-execution agent.
 
 FAL and Hugging Face are currently readiness placeholders, not active inference adapters. Organizations/RBAC, persistent object storage, sandboxed app builds, queue-backed long-running agents, cost reconciliation, and production deployment remain future hardening work.
