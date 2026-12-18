@@ -61,9 +61,11 @@ async function jsonRequest(url, options = {}) {
 }
 
 export async function chat({ provider = "openrouter", model, messages, temperature = 0.7, max_tokens = 2048 }) {
-  if (!Array.isArray(messages) || messages.length === 0) throw new Error("messages must be a non-empty array");
+  if (!Array.isArray(messages) || messages.length === 0 || messages.length > 80) throw new Error("messages must contain between 1 and 80 items");
+  if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error("temperature must be between 0 and 2");
+  if (!Number.isInteger(max_tokens) || max_tokens < 1 || max_tokens > 32768) throw new Error("max_tokens must be between 1 and 32768");
   const normalized = messages.map(m => ({ role:m.role, content:m.content }));
-  if (normalized.some(m => !["system","user","assistant"].includes(m.role) || typeof m.content !== "string")) {
+  if (normalized.some(m => !["system","user","assistant"].includes(m.role) || typeof m.content !== "string" || m.content.length > 100000)) {
     throw new Error("Each message requires a supported role and string content");
   }
 
@@ -109,7 +111,7 @@ export async function chat({ provider = "openrouter", model, messages, temperatu
 
 export async function generateWithReplicate({ model, input }) {
   if (!env.REPLICATE_API_TOKEN) throw new Error("REPLICATE_API_TOKEN is not configured");
-  if (!/^[w.-]+\/[\w.-]+(?::[a-f0-9]{64})?$/.test(model || "")) throw new Error("model must be an owner/model slug or versioned model");
+  if (!/^[\w.-]+\/[\w.-]+(?::[a-f0-9]{64})?$/.test(model || "")) throw new Error("model must be an owner/model slug or versioned model");
   const data = await jsonRequest(`${env.REPLICATE_API_BASE_URL || "https://api.replicate.com/v1"}/models/${model}/predictions`, {
     method:"POST", headers:{"content-type":"application/json",Authorization:`Bearer ${env.REPLICATE_API_TOKEN}`},
     body:JSON.stringify({input:input || {}})
