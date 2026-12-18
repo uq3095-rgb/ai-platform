@@ -10,7 +10,8 @@ const port = Number(process.env.PORT || 3000);
 app.disable("x-powered-by");
 if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy:false }));
-app.use(cors({ origin:process.env.APP_ORIGIN ? process.env.APP_ORIGIN.split(",").map(x=>x.trim()) : true }));
+const allowedOrigins = (process.env.APP_ORIGIN || "").split(",").map(x => x.trim()).filter(Boolean);
+if (allowedOrigins.length) app.use(cors({ origin: allowedOrigins }));
 app.use(express.json({ limit:`${Number(process.env.MAX_BODY_MB || 2)}mb` }));
 app.use(rateLimit({ windowMs:Number(process.env.RATE_LIMIT_WINDOW_MS || 60000), max:Number(process.env.RATE_LIMIT_MAX || 60), standardHeaders:true, legacyHeaders:false }));
 app.use(express.static("public"));
@@ -24,10 +25,11 @@ app.get("/api/models", async (req,res) => {
 app.post("/api/chat", async (req,res) => {
   try {
     const { provider, model, messages, temperature, max_tokens } = req.body || {};
+    if (!Array.isArray(messages) || messages.length === 0 || messages.length > 80) return res.status(400).json({error:"messages must contain between 1 and 80 items"});
     const result = await chat({provider,model,messages,temperature,max_tokens});
     res.json(result);
   } catch (error) {
-    res.status(error.status || 400).json({error:error.message});
+    res.status(error.status && error.status < 500 ? error.status : 502).json({error:error.status && error.status < 500 ? error.message : "The selected AI provider could not complete the request"});
   }
 });
 app.post("/api/generate", async (req,res) => {
