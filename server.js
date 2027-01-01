@@ -8,6 +8,7 @@ import { chat, featuredModels, generateWithReplicate, getReplicatePrediction, li
 import { authenticate, register, login, logout, enforceQuota, recordUsage, usageSummary, createCheckout, billingWebhook, saveJob, getJob, updateJobByExternal, listUserApps, listUserJobs, getUserApp, listAgentRuns, migrate, dbReady, query } from "./src/platform.js";
 import { buildApplication, runAgentTeam } from "./src/workflows.js";
 import { integrationStatus } from "./src/integrations.js";
+import { listOpenCatalog } from "./src/model-catalog.js";
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -47,6 +48,9 @@ app.use(express.static("public"));
 app.get("/api/health",async(_req,res)=>res.json({ok:true,service:"omnimind-ai-platform",databaseConfigured:await dbReady(),time:new Date().toISOString()}));
 app.get("/api/providers",(_req,res)=>res.json({providers:providerStatus()}));
 app.get("/api/integrations",authenticate,(_req,res)=>res.json({integrations:integrationStatus()}));
+app.get("/api/model-catalog",async(req,res,next)=>{
+ try { res.json(await listOpenCatalog(req.query)); } catch(e) { next(e); }
+});
 app.get("/api/models",async(req,res)=>{try{res.json({models:await listModels({modality:req.query.modality}),featured:featuredModels.length});}catch(e){res.status(502).json({error:e.message});}});
 
 app.post("/api/auth/register",async(req,res,next)=>{try{const result=await register(req.body||{});res.status(201).json(result);}catch(e){next(e);}});

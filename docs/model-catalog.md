@@ -1,0 +1,31 @@
+# Professional free/open model catalog
+
+## Search without downloading model weights
+
+Open the catalog in the workspace and select a source, keyword, task and license. Hugging Face supplies metadata sorted by downloads, with up to 50 upstream entries per page and an opaque continuation cursor. The app returns only public, non-gated records with a single supported license tag (the filter is intentionally conservative). An empty filtered page can still have a next page. Search for model families such as Qwen, Mistral or Whisper, or browse the task taxonomy (text, embeddings, vision, image, audio and video). Popularity is not a quality certification. Read model cards, actual license terms and weight availability before use. No weights are downloaded, mirrored or executed by this catalog.
+
+OpenRouter uses its public model endpoint and includes only text-capable explicit `:free` variants with zero advertised price fields. Some free hosted models may be proprietary. Free inference is distinct from open licensing. Model availability, license metadata and pricing are dynamic.
+
+## API
+
+`GET /api/model-catalog?source=huggingface&task=text-generation&license=apache-2.0&search=qwen`
+`GET /api/model-catalog?source=openrouter&search=qwen`
+
+Results: `{models, next_cursor, total}`. Pass the returned `next_cursor` with unchanged filters for the next page. `total` is null for Hugging Face. The endpoint is metadata-only; it does not need a provider token. Supported licenses and tasks are in `src/model-catalog.js`. Invalid filters fail with 400; unavailable upstream sources fail without fabricating results.
+
+## Inference
+
+- Set `OPENROUTER_API_KEY` using the deployment secret manager to use the default Free Models Router or a selected explicit free variant; keep account-level paid add-ons disabled and review provider pricing/limits.
+- The free provider accepts only `openrouter/free` and explicit `:free` IDs; it uses the official OpenRouter endpoint without paid fallback models or requested plugins.
+- Hugging Face Hub discovery does not imply hosted inference availability or no-cost inference. Configure a compatible independently managed runtime only if desired. Other provider paths are unchanged and may incur charges.
+- The existing login, JWT validation, session database, quota and usage recording remain unchanged. No provider credentials are placed in the browser.
+
+## Validation
+
+`node --test test/model-catalog.test.js` uses mocked upstream metadata and mocked inference, so no keys, billing, downloads or GPU are needed. `npm run check` checks syntax across the project. The existing PostgreSQL CI workflow remains applicable.
+
+References:
+- https://huggingface.co/docs/huggingface_hub/package_reference/hf_api
+- https://huggingface.co/docs/inference-providers/pricing
+- https://openrouter.ai/docs/guides/routing/model-variants/free
+- https://openrouter.ai/docs/api_reference/models

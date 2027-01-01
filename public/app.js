@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const state = {mode:"chat",models:[],messages:[],providers:{},token:sessionStorage.getItem("omnimind_token")||"",user:null};
 const labels={chat:"كل النماذج. مساحة واحدة.",image:"حوّل وصفك إلى صورة.",video:"أنشئ مشهداً متحركاً.",audio:"ولّد الصوت أو عالجه.",app:"حوّل فكرتك إلى تطبيق.",agents:"فريق وكلاء يعمل معاً."};
-const providerNames={openrouter:"OpenRouter",openai:"OpenAI",anthropic:"Anthropic",google:"Google Gemini",compatible:"OpenAI Compatible",replicate:"Replicate",fal:"fal.ai",huggingface:"Hugging Face"};
+const providerNames={openrouter:"OpenRouter","openrouter-free":"OpenRouter · مجاني",openai:"OpenAI",anthropic:"Anthropic",google:"Google Gemini",compatible:"OpenAI Compatible",replicate:"Replicate",fal:"fal.ai",huggingface:"Hugging Face"};
 const authHeaders=()=>state.token?{Authorization:"Bearer "+state.token}:{};
 async function api(url,options={}){const headers={...(options.headers||{}),...authHeaders()};const response=await fetch(url,{...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"تعذّر إكمال الطلب");return data;}
 function notice(message,error=false){$("notice").textContent=message;$("notice").classList.toggle("error",error);}
@@ -9,9 +9,58 @@ function addMessage(role,content){const item=document.createElement("article");i
 function downloadBundle(name,files){const blob=new Blob([JSON.stringify({name,files},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=(String(name||"omnimind-app").replace(/[^a-z0-9-_]+/gi,"-")||"omnimind-app")+".json";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);}
 function setBusy(busy){$("sendButton").disabled=busy;$("sendButton").querySelector("span").textContent=busy?"جارٍ التنفيذ…":"إرسال الطلب";}
 function renderProviders(){const root=$("providerList");root.replaceChildren();for(const [key,ready] of Object.entries(state.providers)){const row=document.createElement("div");row.className="provider-row";const dot=document.createElement("i");dot.className=ready?"ready":"";const name=document.createElement("span");name.textContent=providerNames[key]||key;const status=document.createElement("small");status.textContent=ready?"متصل":"غير مربوط";row.append(dot,name,status);root.append(row);}}
-function renderModels(){const select=$("modelSelect");select.replaceChildren();const provider=$("providerSelect").value;const models=state.models.filter(m=>m.provider===provider);if(!models.length){const o=document.createElement("option");o.value="";o.textContent="لا توجد نماذج مكتشفة لهذا المزود";select.append(o);$("customModelWrap").classList.remove("hidden");}else{$("customModelWrap").classList.add("hidden");for(const m of models){const o=document.createElement("option");o.value=m.id;o.textContent=m.name+" · "+m.id;select.append(o);}}$("modelCount").textContent=state.models.length.toLocaleString("en")+" نموذج/سجل في الكتالوج";}
+function renderModels(){const select=$("modelSelect");const prior=select.value;select.replaceChildren();const provider=$("providerSelect").value;const models=state.models.filter(m=>m.provider===provider);if(!models.length){const o=document.createElement("option");o.value="";o.textContent="لا توجد نماذج مكتشفة لهذا المزود";select.append(o);$("customModelWrap").classList.remove("hidden");}else{$("customModelWrap").classList.add("hidden");$("customModel").value="";for(const m of models){const o=document.createElement("option");o.value=m.id;o.textContent=m.name+" · "+m.id;select.append(o);}if(models.some(m=>m.id===prior))select.value=prior;}$("modelCount").textContent=state.models.length.toLocaleString("en")+" نموذج/سجل في الكتالوج";}
 async function refresh(){try{const [p,m]=await Promise.all([fetch("/api/providers"),fetch("/api/models")]);if(!p.ok||!m.ok)throw new Error("تعذّر جلب بيانات المنصة");state.providers=(await p.json()).providers;state.models=(await m.json()).models||[];renderProviders();renderModels();const active=Object.values(state.providers).filter(Boolean).length;$("connectionState").textContent=active?active+" مزود متصل":"لا توجد مفاتيح مزودين";notice("تم تحديث حالة المزودين وكتالوج النماذج.");}catch(e){$("connectionState").textContent="تعذّر الاتصال بالخادم";notice(e.message,true);}}
-function setMode(mode){state.mode=mode;document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));$("pageTitle").textContent=labels[mode];$("intro").classList.toggle("hidden",state.messages.length>0);$("mediaPanel").classList.toggle("hidden",!["image","video","audio"].includes(mode));$("providerSelect").value="openrouter";$("prompt").placeholder=mode==="chat"?"اكتب سؤالك أو ابدأ حواراً…":mode==="app"?"صف التطبيق الذي تريد بناءه بالتفصيل…":mode==="agents"?"حدّد الهدف الذي تريد من فريق الوكلاء تنفيذه…":"اكتب وصف المخرجات التي تريد توليدها…";}
+const catalog = {query:null,cursor:null,busy:false,seen:new Set()};
+function syncCatalogFilters(){
+ const isHub=$("catalogSource").value==="huggingface";
+ $("catalogTask").disabled=!isHub;
+ $("catalogLicense").disabled=!isHub;
+}
+function addCatalogRecord(model){
+ if(catalog.seen.has(model.source+":"+model.id))return;
+ catalog.seen.add(model.source+":"+model.id);
+ const row=document.createElement("div");row.className="provider-row";
+ const link=document.createElement("a");link.textContent=model.name||model.id;link.target="_blank";link.rel="noopener noreferrer";
+ const origin=model.source==="huggingface"?"https://huggingface.co/":"https://openrouter.ai/";
+ link.href=origin+model.id.split("/").map(encodeURIComponent).join("/");
+ const metadata=document.createElement("small");metadata.textContent=(model.license?model.license+" · ":"")+(model.task||"")+" · "+(model.access==="free-inference"?"استدلال مجاني":"كتالوج فقط");
+ row.append(link,metadata);
+ if(model.access==="free-inference"&&model.source==="openrouter"){
+  const choose=document.createElement("button");choose.type="button";choose.textContent="اختيار";
+  choose.addEventListener("click",()=>{
+   const id=model.id,provider="openrouter-free";
+   if(!state.models.some(m=>m.id===id&&m.provider===provider))state.models.push({id,name:model.name,provider,modalities:["text"]});
+   $("providerSelect").value=provider;renderModels();$("modelSelect").value=id;
+   setMode("chat");notice("تم اختيار نموذج مجاني. يلزم مفتاح OpenRouter صالح للتشغيل.");
+  });row.append(choose);
+ }
+ $("catalogResults").append(row);
+}
+async function loadCatalog(append=false){
+ if(catalog.busy||append&&!catalog.cursor)return;
+ if(!append){
+  catalog.query={source:$("catalogSource").value,search:$("catalogSearch").value.trim(),task:$("catalogTask").value,license:$("catalogLicense").value};
+  catalog.cursor=null;catalog.seen.clear();$("catalogResults").replaceChildren();
+ }
+ catalog.busy=true;$("catalogFind").disabled=true;$("catalogMore").disabled=true;
+ $("catalogStatus").textContent="جارٍ استكشاف الكتالوج…";
+ try{
+  const params=new URLSearchParams(catalog.query);
+  if(append)params.set("cursor",catalog.cursor);
+  const result=await api("/api/model-catalog?"+params.toString());
+  for(const model of result.models||[])addCatalogRecord(model);
+  catalog.cursor=result.next_cursor||null;
+  $("catalogMore").classList.toggle("hidden",!catalog.cursor);
+  $("catalogStatus").textContent=catalog.seen.size?catalog.seen.size+" نموذج معروض":"لم توجد نتائج مطابقة في هذه الصفحة.";
+ }catch(e){$("catalogStatus").textContent=e.message;$("catalogMore").classList.toggle("hidden",!catalog.cursor);}
+ finally{catalog.busy=false;$("catalogFind").disabled=false;$("catalogMore").disabled=false;}
+}
+$("catalogSource").addEventListener("change",syncCatalogFilters);
+$("catalogForm").addEventListener("submit",e=>{e.preventDefault();loadCatalog();});
+$("catalogMore").addEventListener("click",()=>loadCatalog(true));
+syncCatalogFilters();
+function setMode(mode){state.mode=mode;document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));$("pageTitle").textContent=labels[mode];$("intro").classList.toggle("hidden",state.messages.length>0);$("mediaPanel").classList.toggle("hidden",!["image","video","audio"].includes(mode));$("prompt").placeholder=mode==="chat"?"اكتب سؤالك أو ابدأ حواراً…":mode==="app"?"صف التطبيق الذي تريد بناءه بالتفصيل…":mode==="agents"?"حدّد الهدف الذي تريد من فريق الوكلاء تنفيذه…":"اكتب وصف المخرجات التي تريد توليدها…";}
 function setAccount(data){state.token=data.token;state.user=data.user;sessionStorage.setItem("omnimind_token",state.token);$("accountStatus").textContent="مسجل الدخول: "+state.user.email+" · الخطة: "+state.user.plan;$("loginButton").classList.add("hidden");$("registerButton").classList.add("hidden");$("authNameWrap").classList.add("hidden");$("logoutButton").classList.remove("hidden");loadUsage();}
 async function loadUsage(){if(!state.token)return;try{const u=await api("/api/usage");$("usageStatus").textContent="الاستهلاك الشهري: "+u.used+" / "+u.limit+" وحدة · "+u.plan;}catch{}}
 async function authenticate(register=false){try{const body={email:$("authEmail").value,password:$("authPassword").value};if(register)body.name=$("authName").value;const data=await api(register?"/api/auth/register":"/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});setAccount(data);notice(register?"تم إنشاء الحساب وتسجيل الدخول.":"تم تسجيل الدخول.");}catch(e){notice(e.message,true);}}
