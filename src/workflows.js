@@ -1,8 +1,8 @@
-import { chat } from "./providers.js";
+import { chat, freeOnlyMode } from "./providers.js";
 import { saveAgentRun, saveApp } from "./platform.js";
 
 const parseJson = text => { const cleaned=String(text||"").replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,""); const start=cleaned.indexOf("{"); const end=cleaned.lastIndexOf("}"); if(start<0||end<start)throw new Error("The model did not return valid JSON"); return JSON.parse(cleaned.slice(start,end+1)); };
-export async function buildApplication({user,provider="openrouter",model,prompt}){
+export async function buildApplication({user,provider=freeOnlyMode()?"openrouter-free":"openrouter",model,prompt}){
  if(typeof prompt!=="string"||prompt.trim().length<20||prompt.length>12000)throw Object.assign(new Error("Describe the app in at least 20 characters (maximum 12,000)"),{status:400});
  const system=`You are a senior product architect and full-stack engineer. Return ONLY valid JSON with keys name, summary, stack (array), routes (array of {path,purpose}), entities (array of {name,fields}), features (array), files (object mapping relative file paths to complete source strings), setup (array), risks (array). Generate a runnable, secure, minimal Vite + React + TypeScript starter. Include package.json, index.html, src/main.tsx, src/App.tsx, src/styles.css, README.md. Do not include secrets. Keep file content concise but functional. Never claim it is deployed or tested.`;
  const response=await chat({provider,model,messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.2,max_tokens:12000});
@@ -17,7 +17,7 @@ const roles=[
  {id:"critic",title:"المراجع",instruction:"راجع الخطة والبنية، واكشف الثغرات والتعارضات الأمنية."},
  {id:"integrator",title:"المنسّق",instruction:"ادمج المخرجات في خطة نهائية مرتبة حسب الأولوية."}
 ];
-export async function runAgentTeam({user,provider="openrouter",model,goal}){
+export async function runAgentTeam({user,provider=freeOnlyMode()?"openrouter-free":"openrouter",model,goal}){
  if(typeof goal!=="string"||goal.trim().length<10||goal.length>10000)throw Object.assign(new Error("Goal must contain 10–10,000 characters"),{status:400});
  const steps=[]; let context="";
  for(const role of roles){

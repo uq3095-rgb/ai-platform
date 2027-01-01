@@ -44,10 +44,57 @@
           <p class="muted">اختر النموذج والمهمة، ودع المنصة توجّه طلبك إلى مزود الذكاء الاصطناعي المناسب.</p>
         </div>
         <div class="controls">
-          <label>المزوّد<select id="providerSelect"><option value="openrouter">OpenRouter</option><option value="huggingface">Hugging Face · نماذج مفتوحة</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google Gemini</option><option value="compatible">بوابة متوافقة</option></select></label>
+          <label>المزوّد<select id="providerSelect"><option value="openrouter-free">OpenRouter · مجاني</option><option value="openrouter">OpenRouter · قد يكون مدفوعاً</option><option value="huggingface">Hugging Face · الاستدلال قد يكون مدفوعاً</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google Gemini</option><option value="compatible">بوابة متوافقة</option></select></label>
           <label class="model-field">النموذج<select id="modelSelect"><option value="">تحميل النماذج…</option></select></label>
           <label id="customModelWrap" class="hidden">معرّف النموذج<input id="customModel" placeholder="أدخل model ID"></label>
         </div>
+        <details id="openCatalog" class="media-panel">
+          <summary>استكشاف النماذج المجانية والمفتوحة</summary>
+          <form id="catalogForm" class="controls">
+            <label>المصدر<select id="catalogSource">
+              <option value="huggingface">Hugging Face · تراخيص مفتوحة</option>
+              <option value="openrouter">OpenRouter · استدلال مجاني</option>
+            </select></label>
+            <label>بحث<input id="catalogSearch" maxlength="120" placeholder="Qwen, Whisper, Mistral…"></label>
+            <label>المهمة<select id="catalogTask">
+              <option value="all">كل المهام</option>
+              <option value="text-generation">النص والمحادثة</option>
+              <option value="text2text-generation">تحويل النص</option>
+              <option value="question-answering">الأسئلة والإجابات</option>
+              <option value="summarization">التلخيص</option>
+              <option value="translation">الترجمة</option>
+              <option value="feature-extraction">التضمينات</option>
+              <option value="sentence-similarity">تشابه الجمل</option>
+              <option value="text-classification">تصنيف النص</option>
+              <option value="image-text-to-text">متعدد الوسائط</option>
+              <option value="visual-question-answering">أسئلة بصرية</option>
+              <option value="text-to-image">توليد الصور</option>
+              <option value="image-to-image">معالجة الصور</option>
+              <option value="image-classification">تصنيف الصور</option>
+              <option value="object-detection">كشف الأجسام</option>
+              <option value="text-to-video">توليد الفيديو</option>
+              <option value="image-to-video">تحريك الصور</option>
+              <option value="automatic-speech-recognition">التعرف على الكلام</option>
+              <option value="text-to-speech">تحويل النص إلى كلام</option>
+              <option value="audio-to-audio">معالجة الصوت</option>
+              <option value="audio-classification">تصنيف الصوت</option>
+            </select></label>
+            <label>الترخيص<select id="catalogLicense">
+              <option value="all">كل التراخيص المدعومة</option>
+              <option value="apache-2.0" selected>Apache 2.0</option><option value="mit">MIT</option>
+              <option value="bsd-2-clause">BSD-2-Clause</option><option value="bsd-3-clause">BSD-3-Clause</option>
+              <option value="isc">ISC</option><option value="mpl-2.0">MPL-2.0</option>
+              <option value="gpl-2.0">GPL-2.0</option><option value="gpl-3.0">GPL-3.0</option>
+              <option value="agpl-3.0">AGPL-3.0</option><option value="lgpl-2.1">LGPL-2.1</option>
+              <option value="lgpl-3.0">LGPL-3.0</option><option value="cc0-1.0">CC0-1.0</option>
+            </select></label>
+            <button type="submit" id="catalogFind">بحث</button>
+          </form>
+          <p class="muted">كتالوج Hugging Face يعرض البيانات الوصفية فقط؛ تحقق من بطاقة النموذج وتوافر الأوزان وشروط الاستخدام. أما OpenRouter فيعرض نماذج نصية ذات استدلال مجاني معلن، وقد تكون لها حدود استخدام.</p>
+          <p id="catalogStatus" role="status" aria-live="polite"></p>
+          <div id="catalogResults" class="provider-list"></div>
+          <button type="button" id="catalogMore" class="hidden">عرض المزيد</button>
+        </details>
         <div id="chatLog" class="chat-log" aria-live="polite"></div>
         <form id="promptForm" class="composer">
           <textarea id="prompt" rows="3" placeholder="اكتب فكرتك أو سؤالك هنا…"></textarea>

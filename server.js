@@ -4,10 +4,11 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
-import { chat, featuredModels, generateWithReplicate, getReplicatePrediction, listModels, providerStatus } from "./src/providers.js";
+import { chat, featuredModels, generateWithReplicate, getReplicatePrediction, listModels, providerStatus, freeOnlyMode } from "./src/providers.js";
 import { authenticate, register, login, logout, enforceQuota, recordUsage, usageSummary, createCheckout, billingWebhook, saveJob, getJob, updateJobByExternal, listUserApps, listUserJobs, getUserApp, listAgentRuns, migrate, dbReady, query } from "./src/platform.js";
 import { buildApplication, runAgentTeam } from "./src/workflows.js";
 import { integrationStatus } from "./src/integrations.js";
+import { listOpenCatalog } from "./src/model-catalog.js";
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -45,8 +46,11 @@ app.use(express.json({limit:`${Number(process.env.MAX_BODY_MB||2)}mb`}));
 app.use(express.static("public"));
 
 app.get("/api/health",async(_req,res)=>res.json({ok:true,service:"omnimind-ai-platform",databaseConfigured:await dbReady(),time:new Date().toISOString()}));
-app.get("/api/providers",(_req,res)=>res.json({providers:providerStatus()}));
+app.get("/api/providers",(_req,res)=>res.json({providers:providerStatus(),freeOnly:freeOnlyMode()}));
 app.get("/api/integrations",authenticate,(_req,res)=>res.json({integrations:integrationStatus()}));
+app.get("/api/model-catalog",async(req,res,next)=>{
+ try { res.json(await listOpenCatalog(req.query)); } catch(e) { next(e); }
+});
 app.get("/api/models",async(req,res)=>{try{res.json({models:await listModels({modality:req.query.modality}),featured:featuredModels.length});}catch(e){res.status(502).json({error:e.message});}});
 
 app.post("/api/auth/register",async(req,res,next)=>{try{const result=await register(req.body||{});res.status(201).json(result);}catch(e){next(e);}});
@@ -100,6 +104,7 @@ app.post("/api/agents/run",authenticate,enforceQuota,async(req,res,next)=>{
 app.get("/api/agents",authenticate,async(req,res,next)=>{try{res.json({runs:await listAgentRuns(req.user.id)});}catch(e){next(e);}});
 app.get("/api/usage",authenticate,async(req,res,next)=>{try{res.json(await usageSummary(req.user.id));}catch(e){next(e);}});
 app.post("/api/billing/checkout",authenticate,async(req,res,next)=>{
+ if(freeOnlyMode())return res.status(403).json({error:"Paid checkout is disabled in this deployment"});
  try{const {priceId,successUrl,cancelUrl}=req.body||{};const user={...req.user,stripe_customer_id:(await query("SELECT stripe_customer_id FROM users WHERE id=$1",[req.user.id])).rows[0]?.stripe_customer_id};res.json(await createCheckout(user,priceId,successUrl||process.env.BILLING_SUCCESS_URL||"",cancelUrl||process.env.BILLING_CANCEL_URL||""));}catch(e){next(e);}
 });
 app.post("/api/admin/migrate",async(req,res,next)=>{

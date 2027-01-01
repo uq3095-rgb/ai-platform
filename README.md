@@ -14,6 +14,15 @@ A unified Arabic/English AI workspace for model discovery, multi-provider chat, 
 - Five-stage cooperative agent workflow: planner, researcher, architect, critic, and integrator.
 - Arabic RTL responsive interface with account controls, media polling, application export, and usage display.
 
+## Free and open model discovery
+
+The open-model catalog provides searchable, paginated discovery from Hugging Face and OpenRouter.
+Hugging Face entries require an explicit supported open-license tag and are metadata-only: the model card and actual weights/license must be reviewed before use or redistribution. An open license is not a guarantee of free hosting, free inference, or an unrestricted AI system.
+OpenRouter entries must be explicit free variants with zero advertised prices; a free-inference entry does not prove its underlying model is open source.
+The `openrouter-free` chat provider is selected by default, requires an existing OpenRouter API key, and accepts only free variants or `openrouter/free`. It does not request paid fallback models or plugins. Free endpoints remain subject to provider limits and availability. Existing other providers are unchanged and may incur costs.
+
+See [catalog details](docs/model-catalog.md) for filters, configuration and tests.
+
 ## Quick start
 
 1. Use Node.js 22 or later and PostgreSQL 14 or later.
@@ -60,9 +69,9 @@ Never commit `.env`, provider credentials, webhook secrets, or customer data.
 
 ## API
 
-All routes below except health, providers, models, registration, login, and signed webhooks require a Bearer session token.
+All routes below except health, providers, models, model catalog, registration, login, and signed webhooks require a Bearer session token.
 
-- `GET /api/health`, `GET /api/providers`, `GET /api/models?modality=text`
+- `GET /api/health`, `GET /api/providers`, `GET /api/models?modality=text`, `GET /api/model-catalog` (public catalog metadata)
 - `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`
 - `POST /api/chat` — multi-provider chat; metered against monthly quota.
 - `POST /api/generate` — `{provider:"replicate",model:"owner/model",modality:"image|audio|video",input:{prompt:"..."}}`
