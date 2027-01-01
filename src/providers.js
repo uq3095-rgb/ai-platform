@@ -1,3 +1,4 @@
+import { vercelFreeReady, vercelFreeModels, runVercelFree } from "./vercel-ai.js";
 import { cloudflareStatus, cloudflareChatModels, runCloudflareModel } from "./cloudflare-ai.js";
 import { isFreeModelId, isFreeChatModel } from "./model-catalog.js";
 const env = process.env;
@@ -6,10 +7,11 @@ const requirePaidEnabled = () => {
   if (freeOnlyMode()) throw Object.assign(new Error("This deployment only permits free inference"), {status:403});
 };
 
-export const providerStatus = () => freeOnlyMode() ? {"openrouter-free":Boolean(env.OPENROUTER_API_KEY),"cloudflare-free":cloudflareStatus()} : ({
+export const providerStatus = () => freeOnlyMode() ? {"openrouter-free":Boolean(env.OPENROUTER_API_KEY),"cloudflare-free":cloudflareStatus(),"vercel-free":vercelFreeReady()} : ({
   openrouter: Boolean(env.OPENROUTER_API_KEY),
   "openrouter-free": Boolean(env.OPENROUTER_API_KEY),
   "cloudflare-free": cloudflareStatus(),
+  "vercel-free": vercelFreeReady(),
   openai: Boolean(env.OPENAI_API_KEY),
   anthropic: Boolean(env.ANTHROPIC_API_KEY),
   google: Boolean(env.GOOGLE_API_KEY),
@@ -33,7 +35,7 @@ export const featuredModels = [
 ];
 
 export async function listModels({ modality } = {}) {
-  let models = [...featuredModels,...cloudflareChatModels()];
+  let models = [...featuredModels,...cloudflareChatModels(),...vercelFreeModels()];
   if (!freeOnlyMode() && env.HF_TOKEN) {
     try {
       const response = await fetch(`${env.HF_BASE_URL || "https://router.huggingface.co/v1"}/models`, {
@@ -81,7 +83,7 @@ export async function listModels({ modality } = {}) {
       // Keep the curated registry available when discovery is temporarily offline.
     }
   }
-  if (freeOnlyMode()) models = models.filter(m => ["openrouter-free","cloudflare-free"].includes(m.provider));
+  if (freeOnlyMode()) models = models.filter(m => ["openrouter-free","cloudflare-free","vercel-free"].includes(m.provider));
   if (modality) models = models.filter(m => (m.modalities || []).includes(modality));
   return models;
 }
@@ -99,7 +101,7 @@ async function jsonRequest(url, options = {}) {
 }
 
 export async function chat({ provider = freeOnlyMode() ? "openrouter-free" : "openrouter", model, messages, temperature = 0.7, max_tokens = 2048 }) {
-  if (!["openrouter-free","cloudflare-free"].includes(provider)) requirePaidEnabled();
+  if (!["openrouter-free","cloudflare-free","vercel-free"].includes(provider)) requirePaidEnabled();
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 80) throw new Error("messages must contain between 1 and 80 items");
   if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error("temperature must be between 0 and 2");
   if (!Number.isInteger(max_tokens) || max_tokens < 1 || max_tokens > 32768) throw new Error("max_tokens must be between 1 and 32768");
@@ -107,6 +109,8 @@ export async function chat({ provider = freeOnlyMode() ? "openrouter-free" : "op
   if (normalized.some(m => !["system","user","assistant"].includes(m.role) || typeof m.content !== "string" || m.content.length > 100000)) {
     throw new Error("Each message requires a supported role and string content");
   }
+
+  if (provider === "vercel-free") return runVercelFree({model,messages:normalized,temperature,max_tokens});
 
   if (provider === "cloudflare-free") return runCloudflareModel({model,task:"chat",input:{messages:normalized,temperature,max_tokens}});
 

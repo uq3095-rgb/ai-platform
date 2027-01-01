@@ -65,3 +65,22 @@ subject to account and provider quotas, model availability and terms.
 Documentation: https://developers.cloudflare.com/workers-ai/platform/pricing/
 and https://developers.cloudflare.com/workers-ai/models/. A deployment test must
 verify the actual outputs for each model before adding its ID to the tested list.
+
+### Vercel AI Gateway (optional, zero-price only)
+
+The dedicated server-side `vercel-free` text adapter uses exactly
+`nvidia/nemotron-3.5-lightning-free`. Every request first checks the public
+provider metadata for explicit zero prices and a single NVIDIA endpoint; no paid
+or alternate model is requested. The key `AI_GATEWAY_API_KEY` is restricted with
+an expiry and provider budget. Set `VERCEL_AI_FREE_VERIFIED=1` only after
+verifying the team's free tier and that automatic credit purchases are disabled,
+checking routing rules, and successfully testing actual inference. Without
+this flag the provider is disabled, even with an API key. The zero-price model
+may retain prompts and outputs; the UI warns users not to send sensitive data.
+Pricing changes, missing metadata, exhausted credit or account verification
+fail closed. Never add a payment method or buy credits merely to bypass the
+verification gate without explicit authorization.
+
+References: https://vercel.com/docs/ai-gateway/pricing ;
+https://vercel.com/ai-gateway/models/nvidia/nemotron-3.5-lightning-free ;
+https://vercel.com/docs/ai-gateway/models-and-providers/provider-options .
