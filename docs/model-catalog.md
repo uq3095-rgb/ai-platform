@@ -20,6 +20,9 @@ Results: `{models, next_cursor, total}`. Pass the returned `next_cursor` with un
 - Hugging Face Hub discovery does not imply hosted inference availability or no-cost inference. Configure a compatible independently managed runtime only if desired. Other provider paths are unchanged and may incur charges.
 - The existing login, JWT validation, session database, quota and usage recording remain unchanged. No provider credentials are placed in the browser.
 
+### Free-only deployment
+Set `FREE_ONLY_MODE=1` in the hosting environment to prevent non-free inference and paid checkout. Media generation requiring a paid provider is disabled; model metadata remains searchable. The free OpenRouter route still requires an API key. This option does not purchase or create credentials.
+
 ## Validation
 
 `node --test test/model-catalog.test.js` uses mocked upstream metadata and mocked inference, so no keys, billing, downloads or GPU are needed. `npm run check` checks syntax across the project. The existing PostgreSQL CI workflow remains applicable.

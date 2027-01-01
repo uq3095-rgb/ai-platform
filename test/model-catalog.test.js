@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {isFreeModelId,isFreeChatModel,normalizeHFModel,listOpenCatalog} from "../src/model-catalog.js";
-import {chat} from "../src/providers.js";
+import {chat,generateWithReplicate,providerStatus,listModels} from "../src/providers.js";
 const hf=(overrides={})=>({id:"org/model",tags:["license:apache-2.0"],gated:false,private:false,pipeline_tag:"text-generation",downloads:500,...overrides});
 const free=(overrides={})=>({id:"org/model:free",name:"Model",pricing:{prompt:"0",completion:"0",request:"0"},architecture:{output_modalities:["text"]},...overrides});
 const response=(body,link=null)=>({ok:true,json:async()=>body,headers:{get:()=>link}});
@@ -73,4 +73,19 @@ test("free chat requests official endpoint without paid fallback or requested pl
   if(prevKey===undefined)delete process.env.OPENROUTER_API_KEY;else process.env.OPENROUTER_API_KEY=prevKey;
   if(prevBase===undefined)delete process.env.OPENROUTER_BASE_URL;else process.env.OPENROUTER_BASE_URL=prevBase;
  }
+});
+
+test("deployment free-only guard blocks paid providers and media before any call",async()=>{
+ const previous=process.env.FREE_ONLY_MODE;
+ process.env.FREE_ONLY_MODE="1";
+ try{
+  for(const provider of ["huggingface","openrouter","openai","anthropic","google","compatible","unknown"]){
+   await assert.rejects(chat({provider,model:"org/model",messages:[{role:"user",content:"hello"}]}),{status:403});
+  }
+  await assert.rejects(generateWithReplicate({model:"org/model",input:{prompt:"hello"}}),{status:403});
+  assert.deepEqual(Object.keys(providerStatus()),["openrouter-free"]);
+  const originalKey=process.env.OPENROUTER_API_KEY;
+  try{delete process.env.OPENROUTER_API_KEY;assert.ok((await listModels()).every(model=>model.provider==="openrouter-free"));}
+  finally{if(originalKey!==undefined)process.env.OPENROUTER_API_KEY=originalKey;}
+ }finally{if(previous===undefined)delete process.env.FREE_ONLY_MODE;else process.env.FREE_ONLY_MODE=previous;}
 });
