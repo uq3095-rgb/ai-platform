@@ -28,6 +28,11 @@ The optional `RENDER_INTERNAL_DB_HOST` setting must match a specific private Ren
 
 Reference: https://render.com/docs/postgresql-creating-connecting#ssl-modes-for-internal-connections
 
+### Local browser chat (no API key)
+When no hosted provider is configured, the local chat panel opens automatically. The user explicitly chooses and loads either SmolLM2 135M (English; about 137 MB of ONNX weights) or Qwen2.5 0.5B (multilingual; about 512 MB). Extra runtime/tokenizer files are also downloaded. Inference uses the official pinned Transformers.js 3.8.1 release in a Web Worker with single-threaded WASM and integer-quantized weights; prompts are passed to the local worker, not to the Omnimind chat API. The model is downloaded from Hugging Face only after the user presses Load. Browser/device memory and network conditions can limit performance. Hosted model inference still requires a configured OpenRouter key; local chat is not stored in the account and does not execute the app-builder or agent workflows.
+
+References: https://huggingface.co/docs/transformers.js/v3.8.1/en/installation ; https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct ; https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct
+
 ## Validation
 
 `node --test test/model-catalog.test.js` uses mocked upstream metadata and mocked inference, so no keys, billing, downloads or GPU are needed. `npm run check` checks syntax across the project. The existing PostgreSQL CI workflow remains applicable.

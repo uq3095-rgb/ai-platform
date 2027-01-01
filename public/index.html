@@ -95,6 +95,26 @@
           <div id="catalogResults" class="provider-list"></div>
           <button type="button" id="catalogMore" class="hidden">عرض المزيد</button>
         </details>
+        <details id="localChatPanel" class="media-panel">
+          <summary>محادثة محلية مجانية دون مفتاح API</summary>
+          <p class="muted">اختر نموذجاً مفتوحاً وحمّله لتوليد ردود حقيقية داخل متصفحك. التحميل اختياري ويحتاج اتصالاً وذاكرة كافية. لا تُرسل الرسائل إلى خادم Omnimind في هذا الوضع، ولا تُحفظ في الحساب.</p>
+          <div class="controls">
+            <label>النموذج المحلي<select id="localModel">
+              <option value="small">SmolLM2 135M · نحو 137 MB · خفيف / الإنجليزية</option>
+              <option value="multilingual">Qwen2.5 0.5B · نحو 512 MB · متعدد اللغات</option>
+            </select></label>
+            <button id="localLoad" type="button">تحميل النموذج وتشغيله</button>
+            <button id="localStop" type="button" disabled>إيقاف</button>
+            <button id="localClear" type="button">مسح المحادثة المحلية</button>
+          </div>
+          <p id="localStatus" role="status" aria-live="polite">اختر نموذجاً ثم اضغط تحميل.</p>
+          <progress id="localProgress" class="hidden" max="100" value="0" aria-label="تقدم تحميل النموذج"></progress>
+          <div id="localLog" class="chat-log" aria-live="polite"></div>
+          <form id="localForm" class="composer">
+            <textarea id="localPrompt" rows="2" maxlength="1200" placeholder="اكتب سؤالك بعد تحميل النموذج…"></textarea>
+            <div class="composer-bottom"><div class="composer-hint">محرك محلي صغير؛ يعتمد زمن الاستجابة وجودتها على النموذج والجهاز.</div><button id="localSend" type="submit" disabled>إرسال محلياً</button></div>
+          </form>
+        </details>
         <div id="chatLog" class="chat-log" aria-live="polite"></div>
         <form id="promptForm" class="composer">
           <textarea id="prompt" rows="3" placeholder="اكتب فكرتك أو سؤالك هنا…"></textarea>
@@ -110,4 +130,5 @@
     </main>
   </div>
   <script src="/app.js" defer></script>
+  <script src="/local-chat.js" type="module"></script>
 </body></html>
