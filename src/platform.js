@@ -4,9 +4,11 @@ import pg from "pg";
 import Stripe from "stripe";
 import { persistMediaOutput, resolveMediaOutput } from "./storage.js";
 import { track } from "./telemetry.js";
+import { databasePoolConfig } from "./database-config.js";
 
 const scrypt = promisify(scryptCb);
-const pool = process.env.DATABASE_URL ? new pg.Pool({ connectionString:process.env.DATABASE_URL, ssl:process.env.PGSSL === "disable" ? false : process.env.NODE_ENV === "production" ? { rejectUnauthorized:process.env.PGSSL_REJECT_UNAUTHORIZED !== "false" } : undefined, max:Number(process.env.DB_POOL_MAX || 10) }) : null;
+const poolConfig = databasePoolConfig();
+const pool = poolConfig ? new pg.Pool(poolConfig) : null;
 const stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null;
 const schema = `
 CREATE TABLE IF NOT EXISTS users (
@@ -46,7 +48,15 @@ CREATE TABLE IF NOT EXISTS billing_events (
 );
 `;
 export async function dbReady(){ return Boolean(pool); }
-export async function migrate(){ if(!pool) throw new Error("DATABASE_URL is not configured"); await pool.query("CREATE EXTENSION IF NOT EXISTS pgcrypto"); await pool.query(schema); }
+export async function migrate(){
+ if(!pool) throw new Error("DATABASE_URL is not configured");
+ if(process.env.RENDER_INTERNAL_DB_HOST){
+   const result=await pool.query("SELECT ssl FROM pg_catalog.pg_stat_ssl WHERE pid=pg_backend_pid()");
+   if(result.rows[0]?.ssl!==true)throw new Error("Render internal PostgreSQL requires an encrypted TLS connection");
+   console.log("Render internal PostgreSQL: encrypted TLS connection confirmed");
+ }
+ await pool.query("CREATE EXTENSION IF NOT EXISTS pgcrypto"); await pool.query(schema);
+}
 export async function query(text, params=[]){ if(!pool) { const e=new Error("Database is not configured; set DATABASE_URL"); e.status=503; throw e; } return pool.query(text,params); }
 const b64 = value => Buffer.from(JSON.stringify(value)).toString("base64url");
 function tokenFor(user, expires){ const head=b64({alg:"HS256",typ:"JWT"}); const body=b64({sub:user.id,email:user.email,role:user.role,exp:expires,jti:randomBytes(16).toString("base64url")}); const data=head+"."+body; const secret=process.env.AUTH_SECRET; if(!secret || secret.length<32) throw new Error("AUTH_SECRET must contain at least 32 characters"); return data+"."+createHmac("sha256",secret).update(data).digest("base64url"); }
