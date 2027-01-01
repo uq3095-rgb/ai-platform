@@ -8,6 +8,7 @@ import { chat, featuredModels, generateWithReplicate, getReplicatePrediction, li
 import { authenticate, register, login, logout, enforceQuota, recordUsage, usageSummary, createCheckout, billingWebhook, saveJob, getJob, updateJobByExternal, listUserApps, listUserJobs, getUserApp, listAgentRuns, migrate, dbReady, query } from "./src/platform.js";
 import { buildApplication, runAgentTeam } from "./src/workflows.js";
 import { integrationStatus } from "./src/integrations.js";
+import { cloudflareModels, runCloudflareModel } from "./src/cloudflare-ai.js";
 import { listOpenCatalog } from "./src/model-catalog.js";
 
 const app = express();
@@ -50,6 +51,14 @@ app.get("/api/providers",(_req,res)=>res.json({providers:providerStatus(),freeOn
 app.get("/api/integrations",authenticate,(_req,res)=>res.json({integrations:integrationStatus()}));
 app.get("/api/model-catalog",async(req,res,next)=>{
  try { res.json(await listOpenCatalog(req.query)); } catch(e) { next(e); }
+});
+app.get("/api/cloud-ai/models",(_req,res)=>res.json({models:cloudflareModels()}));
+app.post("/api/cloud-ai/run",authenticate,enforceQuota,async(req,res,next)=>{
+ try{const {model,task,input}=req.body||{}; if(!["translation","embedding","image","transcription"].includes(task))return res.status(400).json({error:"Unsupported cloud task"});
+ const result=await runCloudflareModel({model,task,input});
+ await recordUsage(req.user.id,{kind:"cloud_"+task,provider:"cloudflare-free",model});
+ res.json(result);
+ }catch(e){next(e);}
 });
 app.get("/api/models",async(req,res)=>{try{res.json({models:await listModels({modality:req.query.modality}),featured:featuredModels.length});}catch(e){res.status(502).json({error:e.message});}});
 
