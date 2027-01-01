@@ -44,7 +44,7 @@
           <p class="muted">اختر النموذج والمهمة، ودع المنصة توجّه طلبك إلى مزود الذكاء الاصطناعي المناسب.</p>
         </div>
         <div class="controls">
-          <label>المزوّد<select id="providerSelect"><option value="openrouter-free">OpenRouter · مجاني</option><option value="openrouter">OpenRouter · قد يكون مدفوعاً</option><option value="huggingface">Hugging Face · الاستدلال قد يكون مدفوعاً</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google Gemini</option><option value="compatible">بوابة متوافقة</option></select></label>
+          <label>المزوّد<select id="providerSelect"><option value="openrouter-free">OpenRouter · مجاني</option><option value="cloudflare-free">Cloudflare Workers AI · حصة مجانية</option><option value="openrouter">OpenRouter · قد يكون مدفوعاً</option><option value="huggingface">Hugging Face · الاستدلال قد يكون مدفوعاً</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google Gemini</option><option value="compatible">بوابة متوافقة</option></select></label>
           <label class="model-field">النموذج<select id="modelSelect"><option value="">تحميل النماذج…</option></select></label>
           <label id="customModelWrap" class="hidden">معرّف النموذج<input id="customModel" placeholder="أدخل model ID"></label>
         </div>
@@ -94,6 +94,25 @@
           <p id="catalogStatus" role="status" aria-live="polite"></p>
           <div id="catalogResults" class="provider-list"></div>
           <button type="button" id="catalogMore" class="hidden">عرض المزيد</button>
+        </details>
+        <details id="cloudPanel" class="media-panel">
+          <summary>الاستدلال السحابي متعدد الوظائف</summary>
+          <p class="muted">نماذج تعمل على خوادم المزوّد دون تحميل أوزانها على هاتفك. تُرسل المدخلات إلى Cloudflare عند استخدام هذا القسم. لا يعمل إلا بعد توثيق الخطة المجانية واختبار النموذج وتسجيل الدخول.</p>
+          <p id="cloudStatus" role="status" aria-live="polite">جارٍ التحقق من جاهزية النماذج…</p>
+          <form id="cloudForm">
+            <div class="controls">
+              <label>المهمة<select id="cloudTask"><option value="translation">الترجمة</option><option value="embedding">التضمين المتجهي</option><option value="image">توليد الصور</option><option value="transcription">تفريغ الكلام</option></select></label>
+              <label>النموذج<select id="cloudModel"></select></label>
+            </div>
+            <div id="cloudLanguages" class="controls">
+              <label>لغة المصدر<select id="cloudSource"><option value="en">English</option><option value="ar">العربية</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option><option value="zh">中文</option></select></label>
+              <label>لغة الهدف<select id="cloudTarget"><option value="ar">العربية</option><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option><option value="zh">中文</option></select></label>
+            </div>
+            <label id="cloudTextWrap">النص أو الوصف<textarea id="cloudText" rows="3" maxlength="6000"></textarea></label>
+            <label class="hidden" id="cloudAudioWrap">ملف صوتي قصير (حتى 1.1 MB)<input id="cloudAudio" type="file" accept="audio/*"></label>
+            <button id="cloudRun" type="submit" disabled>تنفيذ المهمة السحابية</button>
+          </form>
+          <div id="cloudResult" class="chat-log" aria-live="polite"></div>
         </details>
         <details id="localChatPanel" class="media-panel">
           <summary>محادثة محلية مجانية دون مفتاح API</summary>

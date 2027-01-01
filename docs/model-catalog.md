@@ -42,3 +42,26 @@ References:
 - https://huggingface.co/docs/inference-providers/pricing
 - https://openrouter.ai/docs/guides/routing/model-variants/free
 - https://openrouter.ai/docs/api_reference/models
+
+## Cloudflare managed inference (opt-in)
+
+The optional `cloudflare-free` provider uses Cloudflare's official Workers AI REST API.
+The registry is an allowlist of candidate chat, translation, embedding, image and
+transcription models. It is **not** evidence that the provider is currently enabled.
+Only models that have passed live verification are marked available.
+
+Required server-only environment variables:
+- `CLOUDFLARE_ACCOUNT_ID`: Cloudflare account identifier.
+- `CLOUDFLARE_AI_TOKEN`: narrowly scoped Workers AI inference API token (never expose to clients).
+- `CLOUDFLARE_AI_FREE_PLAN_CONFIRMED=1`: set only after verifying the account is on Workers Free, with no paid inference/billing fallback.
+- `CLOUDFLARE_AI_TESTED_MODELS`: comma-separated exact IDs of models tested successfully on that free account.
+
+Without all settings, requests fail closed. The adapter forbids arbitrary URLs,
+paid-only model IDs, excessive inputs, and paid provider fallback; the Cloudflare
+Free account must enforce its own daily hard cap. If the account is upgraded or its
+billing configuration changes, disable this adapter before use. API usage is
+subject to account and provider quotas, model availability and terms.
+
+Documentation: https://developers.cloudflare.com/workers-ai/platform/pricing/
+and https://developers.cloudflare.com/workers-ai/models/. A deployment test must
+verify the actual outputs for each model before adding its ID to the tested list.

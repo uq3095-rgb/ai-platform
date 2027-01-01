@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const state = {mode:"chat",models:[],messages:[],providers:{},token:sessionStorage.getItem("omnimind_token")||"",user:null};
 const labels={chat:"كل النماذج. مساحة واحدة.",image:"حوّل وصفك إلى صورة.",video:"أنشئ مشهداً متحركاً.",audio:"ولّد الصوت أو عالجه.",app:"حوّل فكرتك إلى تطبيق.",agents:"فريق وكلاء يعمل معاً."};
-const providerNames={openrouter:"OpenRouter","openrouter-free":"OpenRouter · مجاني",openai:"OpenAI",anthropic:"Anthropic",google:"Google Gemini",compatible:"OpenAI Compatible",replicate:"Replicate",fal:"fal.ai",huggingface:"Hugging Face"};
+const providerNames={openrouter:"OpenRouter","openrouter-free":"OpenRouter · مجاني","cloudflare-free":"Cloudflare Workers AI · حصة مجانية",openai:"OpenAI",anthropic:"Anthropic",google:"Google Gemini",compatible:"OpenAI Compatible",replicate:"Replicate",fal:"fal.ai",huggingface:"Hugging Face"};
 const authHeaders=()=>state.token?{Authorization:"Bearer "+state.token}:{};
 async function api(url,options={}){const headers={...(options.headers||{}),...authHeaders()};const response=await fetch(url,{...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"تعذّر إكمال الطلب");return data;}
 function notice(message,error=false){$("notice").textContent=message;$("notice").classList.toggle("error",error);}
@@ -12,13 +12,13 @@ function renderProviders(){const root=$("providerList");root.replaceChildren();f
 function renderModels(){const select=$("modelSelect");const prior=select.value;select.replaceChildren();const provider=$("providerSelect").value;const models=state.models.filter(m=>m.provider===provider);if(!models.length){const o=document.createElement("option");o.value="";o.textContent="لا توجد نماذج مكتشفة لهذا المزود";select.append(o);$("customModelWrap").classList.remove("hidden");}else{$("customModelWrap").classList.add("hidden");$("customModel").value="";for(const m of models){const o=document.createElement("option");o.value=m.id;o.textContent=m.name+" · "+m.id;select.append(o);}if(models.some(m=>m.id===prior))select.value=prior;}$("modelCount").textContent=state.models.length.toLocaleString("en")+" نموذج/سجل في الكتالوج";}
 async function refresh(){try{const [p,m]=await Promise.all([fetch("/api/providers"),fetch("/api/models")]);if(!p.ok||!m.ok)throw new Error("تعذّر جلب بيانات المنصة");const providerData=await p.json();state.providers=providerData.providers;
 if(providerData.freeOnly){
- if(!providerData.providers?.["openrouter-free"]){$("localChatPanel").open=true;notice("مفتاح الخدمة السحابية غير مهيّأ. استخدم المحادثة المحلية المجانية دون مفتاح.");}
- $("providerSelect").value="openrouter-free";
- for(const option of $("providerSelect").options)option.disabled=option.value!=="openrouter-free";
+ if(!providerData.providers?.["openrouter-free"]&&!providerData.providers?.["cloudflare-free"]){$("localChatPanel").open=true;notice("مفتاح الخدمة السحابية غير مهيّأ. استخدم المحادثة المحلية المجانية دون مفتاح.");}
+ $("providerSelect").value=providerData.providers?.["cloudflare-free"]?"cloudflare-free":"openrouter-free";
+ for(const option of $("providerSelect").options)option.disabled=!["openrouter-free","cloudflare-free"].includes(option.value)||!providerData.providers?.[option.value];
  for(const button of document.querySelectorAll(".nav-item"))if(["image","audio","video"].includes(button.dataset.mode)){button.disabled=true;button.title="استدلال الوسائط المدفوع غير مفعّل في النسخة المجانية";}
  $("upgradeButton").disabled=true;$("stripePrice").disabled=true;
 }
-state.models=(await m.json()).models||[];renderProviders();renderModels();const active=Object.values(state.providers).filter(Boolean).length;$("connectionState").textContent=active?active+" مزود متصل":"لا توجد مفاتيح مزودين";notice(active?"تم تحديث حالة المزودين وكتالوج النماذج.":"لا يوجد مفتاح مزوّد سحابي. المحادثة المحلية متاحة دون مفتاح.");}catch(e){$("connectionState").textContent="تعذّر الاتصال بالخادم";notice(e.message,true);}}
+state.models=(await m.json()).models||[];refreshCloudModels();renderProviders();renderModels();const active=Object.values(state.providers).filter(Boolean).length;$("connectionState").textContent=active?active+" مزود متصل":"لا توجد مفاتيح مزودين";notice(active?"تم تحديث حالة المزودين وكتالوج النماذج.":"لا يوجد مفتاح مزوّد سحابي. المحادثة المحلية متاحة دون مفتاح.");}catch(e){$("connectionState").textContent="تعذّر الاتصال بالخادم";notice(e.message,true);}}
 const catalog = {query:null,cursor:null,busy:false,seen:new Set()};
 function syncCatalogFilters(){
  const isHub=$("catalogSource").value==="huggingface";
@@ -75,7 +75,7 @@ async function authenticate(register=false){try{const body={email:$("authEmail")
 async function pollJob(id){for(let i=0;i<25;i++){await new Promise(resolve=>setTimeout(resolve,3000));const job=await api("/api/generate/"+encodeURIComponent(id));if(["succeeded","failed","canceled"].includes(job.status)){addMessage("assistant",job.status==="succeeded"?"اكتمل التوليد. النتيجة: "+JSON.stringify(job.output):"انتهت المهمة بالحالة "+job.status+(job.error?": "+job.error:""));notice("انتهت مهمة الوسائط: "+job.status);return;}}notice("ما زالت المهمة قيد التنفيذ. يمكنك متابعة سجل المهام من /api/generate.");}
 async function submit(event){event.preventDefault();const prompt=$("prompt").value.trim();if(!prompt)return;const provider=$("providerSelect").value;
 if(["chat","app","agents"].includes(state.mode)&&!state.providers[provider]){
- $("localChatPanel").open=true;notice("المزوّد السحابي غير مهيّأ. شغّل النموذج المحلي للمحادثة أو اطلب ربط مفتاح OpenRouter.",true);return;
+ $("localChatPanel").open=true;notice("المزوّد السحابي غير مهيّأ. شغّل النموذج المحلي للمحادثة إلى أن يتم تفعيل مزوّد الحوسبة السحابية.",true);return;
 }
 const model=$("customModel").value.trim()||$("modelSelect").value;addMessage("user",prompt);$("prompt").value="";setBusy(true);notice("يتم تنفيذ الطلب…");
 try{
@@ -96,4 +96,44 @@ $("authNameWrap").classList.add("hidden");
 $("logoutButton").addEventListener("click",async()=>{try{await api("/api/auth/logout",{method:"POST"});}catch{}state.token="";state.user=null;sessionStorage.removeItem("omnimind_token");$("accountStatus").textContent="تم تسجيل الخروج.";$("logoutButton").classList.add("hidden");$("loginButton").classList.remove("hidden");$("registerButton").classList.remove("hidden");$("usageStatus").textContent="";});
 $("upgradeButton").addEventListener("click",async()=>{try{const data=await api("/api/billing/checkout",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({priceId:$("stripePrice").value})});location.href=data.url;}catch(e){notice(e.message,true);}});
 if(state.token){api("/api/auth/me").then(data=>{state.user=data.user;$("accountStatus").textContent="مسجل الدخول: "+state.user.email+" · الخطة: "+state.user.plan;$("loginButton").classList.add("hidden");$("registerButton").classList.add("hidden");$("logoutButton").classList.remove("hidden");loadUsage();}).catch(()=>{state.token="";sessionStorage.removeItem("omnimind_token");});}
+const cloudTaskState={models:[],busy:false};
+const cloudTaskNames={translation:"ترجمة",embedding:"تضمين",image:"صورة",transcription:"تفريغ صوتي"};
+function renderCloudModels(){
+ const task=$("cloudTask").value,models=cloudTaskState.models.filter(m=>m.task===task);
+ $("cloudModel").replaceChildren();
+ for(const model of models){const o=document.createElement("option");o.value=model.id;o.textContent=model.name+(model.available?" · متاح":" · غير مفعّل");o.disabled=!model.available;$("cloudModel").append(o);}
+ const active=models.find(m=>m.available);if(active)$("cloudModel").value=active.id;
+ $("cloudLanguages").classList.toggle("hidden",task!=="translation");
+ $("cloudTextWrap").classList.toggle("hidden",task==="transcription");
+ $("cloudAudioWrap").classList.toggle("hidden",task!=="transcription");
+ $("cloudRun").disabled=cloudTaskState.busy||!active;
+ $("cloudStatus").textContent=active?"النموذج متاح. سجّل الدخول قبل إرسال المهمة.":"لم يتم تفعيل واختبار هذا النموذج السحابي بعد.";
+}
+async function refreshCloudModels(){try{const r=await api("/api/cloud-ai/models");cloudTaskState.models=r.models||[];renderCloudModels();}catch{$("cloudStatus").textContent="تعذّر جلب حالة النماذج السحابية.";}}
+$("cloudTask").addEventListener("change",renderCloudModels);
+$("cloudForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ if(cloudTaskState.busy)return;
+ if(!state.token){$("cloudStatus").textContent="سجّل الدخول أولاً لتشغيل المهمة السحابية.";return;}
+ const task=$("cloudTask").value,model=$("cloudModel").value;
+ if(!cloudTaskState.models.some(m=>m.id===model&&m.task===task&&m.available))return;
+ const text=$("cloudText").value.trim(),input=task==="image"?{prompt:text}:{text};
+ cloudTaskState.busy=true;$("cloudRun").disabled=true;$("cloudTask").disabled=true;$("cloudModel").disabled=true;$("cloudStatus").textContent="جارٍ التنفيذ على الخادم…";
+ try{
+  if(task==="translation"){input.source_lang=$("cloudSource").value;input.target_lang=$("cloudTarget").value;}
+  if(task==="transcription"){
+   const file=$("cloudAudio").files?.[0];if(!file||file.size>1100000)throw new Error("اختر ملفاً صوتياً لا يتجاوز 1.1 MB.");
+   input.audio=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(file);});delete input.text;
+  }
+  const result=await api("/api/cloud-ai/run",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({model,task,input})});
+  const container=$("cloudResult");container.replaceChildren();
+  if(result.image&&result.mimeType==="image/jpeg"){
+   const img=document.createElement("img");img.alt="الصورة المولّدة";img.style.maxWidth="100%";img.src="data:image/jpeg;base64,"+result.image;container.append(img);
+  }else if(result.vector){
+   const p=document.createElement("p");p.textContent="عدد أبعاد التضمين: "+result.dimensions;container.append(p);
+   const b=document.createElement("button");b.type="button";b.textContent="تنزيل التضمين JSON";b.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(result)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="embedding.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};container.append(b);
+  }else{const p=document.createElement("p");p.textContent=result.text||"لم يعد النموذج نصاً.";container.append(p);}
+  $("cloudStatus").textContent="اكتملت مهمة "+cloudTaskNames[task]+".";
+ }catch(e){$("cloudStatus").textContent="تعذّر التنفيذ: "+e.message;}finally{cloudTaskState.busy=false;$("cloudTask").disabled=false;$("cloudModel").disabled=false;$("cloudRun").disabled=!cloudTaskState.models.some(m=>m.id===$("cloudModel").value&&m.available);}
+});
 refresh();
