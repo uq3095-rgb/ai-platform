@@ -1,7 +1,17 @@
+import { vercelFreeReady, vercelFreeModels, runVercelFree } from "./vercel-ai.js";
+import { cloudflareStatus, cloudflareChatModels, runCloudflareModel } from "./cloudflare-ai.js";
+import { isFreeModelId, isFreeChatModel } from "./model-catalog.js";
 const env = process.env;
+export const freeOnlyMode = () => env.FREE_ONLY_MODE === "1";
+const requirePaidEnabled = () => {
+  if (freeOnlyMode()) throw Object.assign(new Error("This deployment only permits free inference"), {status:403});
+};
 
-export const providerStatus = () => ({
+export const providerStatus = () => freeOnlyMode() ? {"openrouter-free":Boolean(env.OPENROUTER_API_KEY),"cloudflare-free":cloudflareStatus(),"vercel-free":vercelFreeReady()} : ({
   openrouter: Boolean(env.OPENROUTER_API_KEY),
+  "openrouter-free": Boolean(env.OPENROUTER_API_KEY),
+  "cloudflare-free": cloudflareStatus(),
+  "vercel-free": vercelFreeReady(),
   openai: Boolean(env.OPENAI_API_KEY),
   anthropic: Boolean(env.ANTHROPIC_API_KEY),
   google: Boolean(env.GOOGLE_API_KEY),
@@ -12,17 +22,41 @@ export const providerStatus = () => ({
 });
 
 export const featuredModels = [
+  { id:"openrouter/free", name:"Free Models Router", provider:"openrouter-free", modalities:["text"], kind:"chat" },
   { id:"openai/gpt-4.1", name:"GPT-4.1", provider:"openrouter", modalities:["text","reasoning","vision"], kind:"chat" },
   { id:"anthropic/claude-sonnet-4", name:"Claude Sonnet", provider:"openrouter", modalities:["text","reasoning","vision"], kind:"chat" },
   { id:"google/gemini-2.5-pro", name:"Gemini Pro", provider:"openrouter", modalities:["text","reasoning","vision"], kind:"chat" },
   { id:"x-ai/grok-3", name:"Grok", provider:"openrouter", modalities:["text","reasoning","vision"], kind:"chat" },
   { id:"meta-llama/llama-4-maverick", name:"Llama 4 Maverick", provider:"openrouter", modalities:["text","vision"], kind:"chat" },
   { id:"deepseek/deepseek-r1", name:"DeepSeek R1", provider:"openrouter", modalities:["text","reasoning"], kind:"chat" },
-  { id:"qwen/qwen3-235b-a22b", name:"Qwen 3", provider:"openrouter", modalities:["text","reasoning"], kind:"chat" }
+  { id:"qwen/qwen3-235b-a22b", name:"Qwen 3", provider:"openrouter", modalities:["text","reasoning"], kind:"chat" },
+  { id:"deepseek-ai/DeepSeek-V4.1-Flash", name:"DeepSeek V4.1 Flash · Open weights", provider:"huggingface", modalities:["text","reasoning"], kind:"chat" },
+  { id:"meta-llama/Llama-3.1-8B-Instruct", name:"Llama 3.1 8B Instruct · Open weights", provider:"huggingface", modalities:["text"], kind:"chat" }
 ];
 
 export async function listModels({ modality } = {}) {
-  let models = [...featuredModels];
+  let models = [...featuredModels,...cloudflareChatModels(),...vercelFreeModels()];
+  if (!freeOnlyMode() && env.HF_TOKEN) {
+    try {
+      const response = await fetch(`${env.HF_BASE_URL || "https://router.huggingface.co/v1"}/models`, {
+        headers: { Authorization: `Bearer ${env.HF_TOKEN}` },
+        signal: AbortSignal.timeout(15000)
+      });
+      if (response.ok) {
+        const body = await response.json();
+        const dynamic = (body.data || []).map(m => ({
+          id:m.id, name:m.id, provider:"huggingface",
+          modalities:m.architecture?.input_modalities || ["text"],
+          context_length:m.context_length, pricing:m.pricing,
+          kind:"chat", source:"huggingface"
+        }));
+        const byId = new Map([...models,...dynamic].map(m => [m.provider+":"+m.id,m]));
+        models = [...byId.values()];
+      }
+    } catch (error) {
+      // Keep curated open-weight models available when discovery is temporarily offline.
+    }
+  }
   if (env.OPENROUTER_API_KEY) {
     try {
       const response = await fetch(`${env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1"}/models`, {
@@ -37,13 +71,19 @@ export async function listModels({ modality } = {}) {
           context_length:m.context_length, pricing:m.pricing,
           kind:"chat", source:"openrouter"
         }));
-        const byId = new Map([...dynamic,...models].map(m => [m.id,m]));
+        if (!env.OPENROUTER_BASE_URL || env.OPENROUTER_BASE_URL.replace(/\/$/,"") === "https://openrouter.ai/api/v1") {
+          dynamic.push(...(body.data || []).filter(isFreeChatModel).map(m=>({
+            id:m.id,name:m.name||m.id,provider:"openrouter-free",modalities:["text"],kind:"chat",source:"openrouter"
+          })));
+        }
+        const byId = new Map([...models,...dynamic].map(m => [m.provider+":"+m.id,m]));
         models = [...byId.values()];
       }
     } catch (error) {
       // Keep the curated registry available when discovery is temporarily offline.
     }
   }
+  if (freeOnlyMode()) models = models.filter(m => ["openrouter-free","cloudflare-free","vercel-free"].includes(m.provider));
   if (modality) models = models.filter(m => (m.modalities || []).includes(modality));
   return models;
 }
@@ -60,7 +100,8 @@ async function jsonRequest(url, options = {}) {
   return data;
 }
 
-export async function chat({ provider = "openrouter", model, messages, temperature = 0.7, max_tokens = 2048 }) {
+export async function chat({ provider = freeOnlyMode() ? "openrouter-free" : "openrouter", model, messages, temperature = 0.7, max_tokens = 2048 }) {
+  if (!["openrouter-free","cloudflare-free","vercel-free"].includes(provider)) requirePaidEnabled();
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 80) throw new Error("messages must contain between 1 and 80 items");
   if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error("temperature must be between 0 and 2");
   if (!Number.isInteger(max_tokens) || max_tokens < 1 || max_tokens > 32768) throw new Error("max_tokens must be between 1 and 32768");
@@ -68,6 +109,10 @@ export async function chat({ provider = "openrouter", model, messages, temperatu
   if (normalized.some(m => !["system","user","assistant"].includes(m.role) || typeof m.content !== "string" || m.content.length > 100000)) {
     throw new Error("Each message requires a supported role and string content");
   }
+
+  if (provider === "vercel-free") return runVercelFree({model,messages:normalized,temperature,max_tokens});
+
+  if (provider === "cloudflare-free") return runCloudflareModel({model,task:"chat",input:{messages:normalized,temperature,max_tokens}});
 
   if (provider === "anthropic") {
     if (!env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is not configured");
@@ -93,7 +138,14 @@ export async function chat({ provider = "openrouter", model, messages, temperatu
   }
 
   let base, key, selected, label;
-  if (provider === "openai") {
+  if (provider === "openrouter-free") {
+    selected=model || "openrouter/free";
+    if (!isFreeModelId(selected)) throw Object.assign(new Error("Select an explicit free OpenRouter model"),{status:400});
+    // This route is intentionally pinned to the official endpoint and never requests paid fallback models or plugins.
+    base="https://openrouter.ai/api/v1"; key=env.OPENROUTER_API_KEY; label="OpenRouter Free";
+  } else if (provider === "huggingface") {
+    base=env.HF_BASE_URL || "https://router.huggingface.co/v1"; key=env.HF_TOKEN; selected=model || "deepseek-ai/DeepSeek-V4.1-Flash"; label="Hugging Face Inference Providers";
+  } else if (provider === "openai") {
     base=env.OPENAI_BASE_URL || "https://api.openai.com/v1"; key=env.OPENAI_API_KEY; selected=model || env.OPENAI_DEFAULT_MODEL; label="OpenAI";
   } else if (provider === "compatible") {
     base=env.OPENAI_COMPATIBLE_BASE_URL; key=env.OPENAI_COMPATIBLE_API_KEY; selected=model || env.OPENAI_COMPATIBLE_DEFAULT_MODEL; label=env.OPENAI_COMPATIBLE_NAME || "Compatible provider";
@@ -104,12 +156,13 @@ export async function chat({ provider = "openrouter", model, messages, temperatu
   if (!selected) throw new Error("Select a model before sending a message");
   const data = await jsonRequest(`${base.replace(/\/$/,"")}/chat/completions`, {
     method:"POST", headers:{"content-type":"application/json",Authorization:`Bearer ${key}`, ...(provider === "openrouter" ? {"HTTP-Referer":env.APP_ORIGIN || "http://localhost:3000","X-Title":"Omnimind AI Platform"} : {})},
-    body:JSON.stringify({model:selected,messages:normalized,temperature,max_tokens})
+    body:JSON.stringify({model:selected,messages:normalized,temperature,max_tokens,...(provider==="openrouter-free"?{plugins:[]}: {})})
   });
   return { text:data.choices?.[0]?.message?.content || "", usage:data.usage, provider, model:selected };
 }
 
 export async function generateWithReplicate({ model, input, webhook }) {
+  requirePaidEnabled();
   if (!env.REPLICATE_API_TOKEN) throw new Error("REPLICATE_API_TOKEN is not configured");
   if (!/^[\w.-]+\/[\w.-]+(?::[a-f0-9]{64})?$/.test(model || "")) throw new Error("model must be an owner/model slug or versioned model");
   const [slug, version] = model.split(":");
