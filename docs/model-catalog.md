@@ -23,6 +23,11 @@ Results: `{models, next_cursor, total}`. Pass the returned `next_cursor` with un
 ### Free-only deployment
 Set `FREE_ONLY_MODE=1` in the hosting environment to prevent non-free inference and paid checkout. Media generation requiring a paid provider is disabled; model metadata remains searchable. The free OpenRouter route still requires an API key. This option does not purchase or create credentials.
 
+### Render internal database TLS
+The optional `RENDER_INTERNAL_DB_HOST` setting must match a specific private Render Postgres hostname and the hostname in `DATABASE_URL`. It requires TLS 1.2 or later without a plaintext fallback. Render uses a self-signed certificate for this internal connection, so this explicit mode does not verify the certificate chain for that connection; the database must remain private and in the same workspace and region. All other TLS clients retain their normal settings. Startup verifies the database session is encrypted before migrations. Do not set global Node TLS verification bypasses or open the database's external allowlist.
+
+Reference: https://render.com/docs/postgresql-creating-connecting#ssl-modes-for-internal-connections
+
 ## Validation
 
 `node --test test/model-catalog.test.js` uses mocked upstream metadata and mocked inference, so no keys, billing, downloads or GPU are needed. `npm run check` checks syntax across the project. The existing PostgreSQL CI workflow remains applicable.
