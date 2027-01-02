@@ -83,7 +83,7 @@ test("deployment free-only guard blocks paid providers and media before any call
    await assert.rejects(chat({provider,model:"org/model",messages:[{role:"user",content:"hello"}]}),{status:403});
   }
   await assert.rejects(generateWithReplicate({model:"org/model",input:{prompt:"hello"}}),{status:403});
-  await assert.rejects(chat({provider:"vercel-free",model:"any",messages:[{role:"user",content:"hello"}]}),{status:400});
+  await assert.rejects(chat({provider:"retired-provider",model:"any",messages:[{role:"user",content:"hello"}]}),{status:400});
   assert.deepEqual(Object.keys(providerStatus()),["openrouter-free","cloudflare-free"]);
   const originalKey=process.env.OPENROUTER_API_KEY;
   try{delete process.env.OPENROUTER_API_KEY;assert.ok((await listModels()).every(model=>["openrouter-free","cloudflare-free"].includes(model.provider)));}
