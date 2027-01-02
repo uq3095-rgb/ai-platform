@@ -1,0 +1,145 @@
+{
+  "last_catalog_observation": "2027-01-02",
+  "refresh_policy": "Dynamic catalogs must be queried at runtime. Historical model names are discovery hints only and must never be represented as currently available without a live check.",
+  "providers": [
+    {
+      "name": "OpenRouter",
+      "type": "hosted_model_gateway",
+      "catalog": "dynamic",
+      "existing_parent_project_support": "present",
+      "secret_env": "OPENROUTER_API_KEY",
+      "status": "existing_connector_requires_live_validation",
+      "notes": "A free inference tag does not prove open model licensing; re-check price and fallback behavior."
+    },
+    {
+      "name": "Hugging Face Hub",
+      "type": "model_registry_and_artifacts",
+      "catalog": "dynamic",
+      "existing_parent_project_support": "present",
+      "secret_env": "HF_TOKEN_optional",
+      "status": "existing_metadata_catalog_requires_per_model_license_review",
+      "notes": "Check model card, exact weight license, gated status, datasets and inference provider separately."
+    },
+    {
+      "name": "Ollama",
+      "type": "local_runtime",
+      "catalog": "dynamic",
+      "existing_parent_project_support": "compatible_api_only",
+      "secret_env": "none_by_default",
+      "status": "candidate_adapter",
+      "notes": "Local runtime availability and model artifact rights are separate."
+    },
+    {
+      "name": "Groq",
+      "type": "hosted_inference_api",
+      "catalog": "dynamic",
+      "existing_parent_project_support": "openai_compatible_adapter_possible",
+      "secret_env": "OPENAI_COMPATIBLE_API_KEY",
+      "status": "candidate_adapter",
+      "notes": "Confirm endpoint, supported models, limits and current pricing."
+    },
+    {
+      "name": "Cerebras",
+      "type": "hosted_inference_api",
+      "catalog": "dynamic",
+      "existing_parent_project_support": "openai_compatible_adapter_possible",
+      "secret_env": "OPENAI_COMPATIBLE_API_KEY",
+      "status": "candidate_adapter",
+      "notes": "Confirm endpoint, supported models, limits and current pricing."
+    },
+    {
+      "name": "Mistral",
+      "type": "hosted_api_and_model_publisher",
+      "catalog": "dynamic",
+      "existing_parent_project_support": "openai_compatible_or_direct_adapter",
+      "secret_env": "OPENAI_COMPATIBLE_API_KEY",
+      "status": "candidate_adapter",
+      "notes": "Review each model version's own license."
+    },
+    {
+      "name": "vLLM",
+      "type": "self_hosted_inference_runtime",
+      "catalog": "dynamic",
+      "existing_parent_project_support": "openai_compatible_adapter_possible",
+      "secret_env": "runtime_specific",
+      "status": "candidate_runtime",
+      "notes": "Requires compatible compute and operational deployment."
+    },
+    {
+      "name": "SGLang",
+      "type": "self_hosted_inference_runtime",
+      "catalog": "dynamic",
+      "existing_parent_project_support": "openai_compatible_adapter_possible",
+      "secret_env": "runtime_specific",
+      "status": "candidate_runtime",
+      "notes": "Requires compatible compute and operational deployment."
+    },
+    {
+      "name": "LiteLLM",
+      "type": "gateway_and_provider_router",
+      "catalog": "dynamic",
+      "existing_parent_project_support": "not_integrated",
+      "secret_env": "gateway_secret_store",
+      "status": "candidate_gateway",
+      "notes": "Core MIT; enterprise directory has separate licensing."
+    },
+    {
+      "name": "Replicate",
+      "type": "hosted_multimodal_inference",
+      "catalog": "dynamic",
+      "existing_parent_project_support": "present",
+      "secret_env": "REPLICATE_API_TOKEN",
+      "status": "existing_connector_requires_live_validation",
+      "notes": "Provider availability, billing and model licenses remain distinct."
+    },
+    {
+      "name": "Dify",
+      "type": "application_and_workflow_platform",
+      "catalog": "dynamic",
+      "existing_parent_project_support": "present",
+      "secret_env": "DIFY_CHAT_API_KEY,DIFY_WORKFLOW_API_KEY",
+      "status": "existing_connector_requires_live_validation",
+      "notes": "Review exact license terms and self-host/managed product restrictions."
+    },
+    {
+      "name": "HubSpot",
+      "type": "crm_integration",
+      "catalog": "not_applicable",
+      "existing_parent_project_support": "present_read_only",
+      "secret_env": "HUBSPOT_SERVICE_KEY,HUBSPOT_PORTAL_ID",
+      "status": "read_only_code_path_present; connected_account_write_permission_unavailable",
+      "notes": "Current app code only reads contacts, companies, deals and tickets."
+    },
+    {
+      "name": "Render",
+      "type": "hosting_and_managed_postgres",
+      "catalog": "not_applicable",
+      "existing_parent_project_support": "blueprint_present",
+      "secret_env": "Render_environment_secrets",
+      "status": "deployment_blueprint_present; live_workspace_not_yet_inspected",
+      "notes": "Do not expose secrets. Confirm workspace before reading or changing services."
+    }
+  ],
+  "historical_model_families_from_prior_search": [
+    {
+      "provider": "OpenRouter",
+      "names": [
+        "NVIDIA Nemotron family",
+        "GLM family",
+        "Gemma family",
+        "Prime Intellect family",
+        "Liquid family",
+        "Particle family"
+      ],
+      "status": "historical_observation_not_currently_verified"
+    },
+    {
+      "provider": "Ollama",
+      "names": [
+        "Qwen family",
+        "DeepSeek family"
+      ],
+      "status": "historical_observation_not_currently_verified"
+    }
+  ]
+}
