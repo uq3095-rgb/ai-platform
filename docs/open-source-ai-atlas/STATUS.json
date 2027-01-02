@@ -1,0 +1,23 @@
+{
+  "as_of": "2027-01-02",
+  "repository": "uq3095-rgb/ai-platform",
+  "status": "research_registry_and_architecture_added; no upstream project merged",
+  "completed": [
+    "Inspected existing Omnimind README, package.json, Render Blueprint, model catalog documentation and HubSpot/Dify integration source.",
+    "Confirmed read-only HubSpot CRM object access for CONTACT, COMPANY, DEAL and TICKET; write access requires permission modification.",
+    "Fetched canonical root LICENSE files directly for Dify, Langflow, LangGraph, LiteLLM, vLLM, Ollama, LlamaIndex, CrewAI, Transformers, SGLang, Browser Use and Unsloth.",
+    "Added structured project/provider registries and architecture/license policy documentation."
+  ],
+  "not_completed": [
+    "No upstream repositories cloned or merged.",
+    "No model weights downloaded or inference benchmarks run.",
+    "No current availability/pricing check for every model endpoint.",
+    "No complete legal review of nested licenses, dependencies, weights or datasets.",
+    "No Render service inventory or deployment verification yet.",
+    "No HubSpot CRM records created or modified."
+  ],
+  "blocked_or_pending": [
+    "HubSpot user-information permission needs connector reauthorization; CRM read permissions for standard objects are available.",
+    "Render exposes one workspace named My Workspace; confirm this is the intended workspace before reading its services, databases and deployments."
+  ]
+}
