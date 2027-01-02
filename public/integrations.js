@@ -99,7 +99,7 @@
         const link = $("openWebUILink");
         link.href = openWebUI.publicUrl;
         link.classList.remove("hidden");
-        $("openWebUIState").textContent = "عنوان Open WebUI مهيأ. سيفتح في تبويب مستقل؛ تسجيل الدخول إليه منفصل حتى إعداد SSO.";
+        $("openWebUIState").textContent = "عنوان Open WebUI مهيأ. سيفتح في تبويب مستقل؛ تسجيل الدخول منفصل. تنبيه: الخدمة الحالية على Render Free بملفات مؤقتة؛ لا تحفظ فيها بيانات مهمة قبل إعداد تخزين دائم.";
       } else {
         $("openWebUILink").classList.add("hidden");
         $("openWebUIState").textContent = "Open WebUI غير مهيأ: أضف OPEN_WEBUI_PUBLIC_URL بعد نشر الخدمة.";
