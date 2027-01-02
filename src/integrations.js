@@ -10,12 +10,46 @@ const integrations = [
   { id: "posthog", name: "PostHog", env: ["POSTHOG_PROJECT_API_KEY", "POSTHOG_API_KEY"], capabilities: ["product-analytics", "ai-observability"] }
 ];
 
+function publicWebUiUrl() {
+  const raw = String(process.env.OPEN_WEBUI_PUBLIC_URL || "").trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) return null;
+    if (process.env.NODE_ENV === "production" && url.protocol !== "https:") return null;
+    return url.origin + url.pathname.replace(/\/$/, "");
+  } catch {
+    return null;
+  }
+}
+
 export function integrationStatus() {
-  return integrations.map(({ id, name, env, capabilities }) => ({
+  const items = integrations.map(({ id, name, env, capabilities }) => ({
     id,
     name,
     capabilities,
     configured: env.some(key => Boolean(process.env[key])),
     requiredEnvironment: env
   }));
+  const chatConfigured = Boolean(process.env.DIFY_CHAT_API_KEY);
+  const workflowConfigured = Boolean(process.env.DIFY_WORKFLOW_API_KEY);
+  const webUiUrl = publicWebUiUrl();
+  return [
+    ...items,
+    {
+      id: "dify",
+      name: "Dify",
+      capabilities: ["chatflow", "workflow", "rag"],
+      configured: chatConfigured || workflowConfigured,
+      chatConfigured,
+      workflowConfigured
+    },
+    {
+      id: "open-webui",
+      name: "Open WebUI",
+      capabilities: ["multi-model-chat", "knowledge-workspaces"],
+      configured: Boolean(webUiUrl),
+      publicUrl: webUiUrl
+    }
+  ];
 }
