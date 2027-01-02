@@ -3,19 +3,19 @@ import assert from "node:assert/strict";
 import { hubSpotStatus, searchHubSpotRecords } from "../src/hubspot.js";
 
 test("HubSpot adapter is disabled without a server-side token", async () => {
-  const previous = process.env.HUBSPOT_ACCESS_TOKEN;
-  delete process.env.HUBSPOT_ACCESS_TOKEN;
+  const previous = process.env.HUBSPOT_SERVICE_KEY;
+  delete process.env.HUBSPOT_SERVICE_KEY;
   try {
     assert.equal(hubSpotStatus().configured, false);
     await assert.rejects(searchHubSpotRecords({ objectType: "contacts" }), { status: 503 });
   } finally {
-    if (previous !== undefined) process.env.HUBSPOT_ACCESS_TOKEN = previous;
+    if (previous !== undefined) process.env.HUBSPOT_SERVICE_KEY = previous;
   }
 });
 
 test("HubSpot adapter restricts object types and query size before network access", async () => {
-  const previous = process.env.HUBSPOT_ACCESS_TOKEN;
-  process.env.HUBSPOT_ACCESS_TOKEN = "test-private-app-token";
+  const previous = process.env.HUBSPOT_SERVICE_KEY;
+  process.env.HUBSPOT_SERVICE_KEY = "test-service-key";
   const previousFetch = globalThis.fetch;
   let called = false;
   globalThis.fetch = async () => { called = true; throw new Error("fetch should not run"); };
@@ -26,18 +26,18 @@ test("HubSpot adapter restricts object types and query size before network acces
     assert.equal(called, false);
   } finally {
     globalThis.fetch = previousFetch;
-    if (previous === undefined) delete process.env.HUBSPOT_ACCESS_TOKEN;
-    else process.env.HUBSPOT_ACCESS_TOKEN = previous;
+    if (previous === undefined) delete process.env.HUBSPOT_SERVICE_KEY;
+    else process.env.HUBSPOT_SERVICE_KEY = previous;
   }
 });
 
 test("HubSpot search sends the token server-side and returns a bounded, normalized result", async () => {
   const previous = {
-    token: process.env.HUBSPOT_ACCESS_TOKEN,
+    token: process.env.HUBSPOT_SERVICE_KEY,
     portal: process.env.HUBSPOT_PORTAL_ID
   };
   const previousFetch = globalThis.fetch;
-  process.env.HUBSPOT_ACCESS_TOKEN = "test-private-app-token";
+  process.env.HUBSPOT_SERVICE_KEY = "test-service-key";
   process.env.HUBSPOT_PORTAL_ID = "123456";
   let request;
   globalThis.fetch = async (url, options) => {
@@ -60,8 +60,8 @@ test("HubSpot search sends the token server-side and returns a bounded, normaliz
   };
   try {
     const result = await searchHubSpotRecords({ objectType: "contacts", query: "Ada", limit: 10 });
-    assert.equal(request.url, "https://api.hubapi.com/crm/v3/objects/contacts/search");
-    assert.equal(request.options.headers.Authorization, "Bearer test-private-app-token");
+    assert.equal(request.url, "https://api.hubapi.com/crm/objects/2026-09/contacts/search");
+    assert.equal(request.options.headers.Authorization, "Bearer test-service-key");
     assert.deepEqual(JSON.parse(request.options.body), {
       limit: 10,
       properties: ["email", "firstname", "lastname", "company", "lifecyclestage"],
@@ -73,17 +73,17 @@ test("HubSpot search sends the token server-side and returns a bounded, normaliz
     assert.equal(result.results[0].url, "https://app.hubspot.com/contacts/123456/record/0-1/42?utm_source=omnimind&utm_medium=crm_integration");
   } finally {
     globalThis.fetch = previousFetch;
-    if (previous.token === undefined) delete process.env.HUBSPOT_ACCESS_TOKEN;
-    else process.env.HUBSPOT_ACCESS_TOKEN = previous.token;
+    if (previous.token === undefined) delete process.env.HUBSPOT_SERVICE_KEY;
+    else process.env.HUBSPOT_SERVICE_KEY = previous.token;
     if (previous.portal === undefined) delete process.env.HUBSPOT_PORTAL_ID;
     else process.env.HUBSPOT_PORTAL_ID = previous.portal;
   }
 });
 
 test("HubSpot API errors never reveal credentials or upstream response bodies", async () => {
-  const previous = process.env.HUBSPOT_ACCESS_TOKEN;
+  const previous = process.env.HUBSPOT_SERVICE_KEY;
   const previousFetch = globalThis.fetch;
-  process.env.HUBSPOT_ACCESS_TOKEN = "must-not-leak";
+  process.env.HUBSPOT_SERVICE_KEY = "must-not-leak";
   globalThis.fetch = async () => ({ ok: false, status: 401, text: async () => "must-not-leak" });
   try {
     await assert.rejects(searchHubSpotRecords({ objectType: "deals" }), error => {
@@ -93,7 +93,7 @@ test("HubSpot API errors never reveal credentials or upstream response bodies", 
     });
   } finally {
     globalThis.fetch = previousFetch;
-    if (previous === undefined) delete process.env.HUBSPOT_ACCESS_TOKEN;
-    else process.env.HUBSPOT_ACCESS_TOKEN = previous;
+    if (previous === undefined) delete process.env.HUBSPOT_SERVICE_KEY;
+    else process.env.HUBSPOT_SERVICE_KEY = previous;
   }
 });

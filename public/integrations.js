@@ -93,7 +93,7 @@
 
       $("hubspotStatus").textContent = hubspot?.configured
         ? "HubSpot مهيأ على الخادم. البحث متاح للقراءة فقط؛ لا يتم إنشاء أو تعديل أو حذف سجلات."
-        : "HubSpot غير مهيأ: أضف HUBSPOT_ACCESS_TOKEN إلى أسرار Render مع صلاحيات قراءة CRM فقط.";
+        : "HubSpot غير مهيأ: أضف HUBSPOT_SERVICE_KEY إلى أسرار Render مع صلاحيات قراءة CRM فقط.";
 
       if (openWebUI && openWebUI.publicUrl) {
         const link = $("openWebUILink");

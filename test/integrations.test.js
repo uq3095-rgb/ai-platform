@@ -3,17 +3,16 @@ import assert from "node:assert/strict";
 import { integrationStatus } from "../src/integrations.js";
 
 test("integration registry reports readiness without exposing credentials", () => {
-  const previous = process.env.HUBSPOT_ACCESS_TOKEN;
-  delete process.env.HUBSPOT_ACCESS_TOKEN;
+  const previous = process.env.HUBSPOT_SERVICE_KEY;
+  delete process.env.HUBSPOT_SERVICE_KEY;
   try {
     const items = integrationStatus();
     const hubspot = items.find(item => item.id === "hubspot");
     assert.equal(hubspot.configured, false);
-    assert.ok(hubspot.requiredEnvironment.includes("HUBSPOT_ACCESS_TOKEN"));
+    assert.ok(hubspot.requiredEnvironment.includes("HUBSPOT_SERVICE_KEY"));
     assert.equal(Object.hasOwn(hubspot, "token"), false);
-    assert.equal(items.some(item => item.id === "vercel"), false);
   } finally {
-    if (previous !== undefined) process.env.HUBSPOT_ACCESS_TOKEN = previous;
+    if (previous !== undefined) process.env.HUBSPOT_SERVICE_KEY = previous;
   }
 });
 

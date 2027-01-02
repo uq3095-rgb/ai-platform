@@ -1,7 +1,7 @@
 const integrations = [
   { id: "github", name: "GitHub", env: ["GITHUB_TOKEN"], capabilities: ["repository", "source-control", "ci-cd"] },
   { id: "notion", name: "Notion", env: ["NOTION_API_KEY"], capabilities: ["knowledge-base", "project-docs"] },
-  { id: "hubspot", name: "HubSpot", env: ["HUBSPOT_ACCESS_TOKEN"], capabilities: ["crm", "contacts", "deals"] },
+  { id: "hubspot", name: "HubSpot", env: ["HUBSPOT_SERVICE_KEY"], capabilities: ["crm", "contacts", "deals"] },
   { id: "veed", name: "VEED", env: ["VEED_API_KEY"], capabilities: ["video-generation", "avatar-video"] },
   { id: "base44", name: "Base44", env: ["BASE44_API_KEY"], capabilities: ["app-builder", "app-deployment"] },
   { id: "figma", name: "Figma", env: ["FIGMA_ACCESS_TOKEN"], capabilities: ["design-files", "design-to-code"] },
