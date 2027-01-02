@@ -8,6 +8,7 @@ import { chat, featuredModels, generateWithReplicate, getReplicatePrediction, li
 import { authenticate, register, login, logout, enforceQuota, recordUsage, usageSummary, createCheckout, billingWebhook, saveJob, getJob, updateJobByExternal, listUserApps, listUserJobs, getUserApp, listAgentRuns, migrate, dbReady, query } from "./src/platform.js";
 import { buildApplication, runAgentTeam } from "./src/workflows.js";
 import { integrationStatus } from "./src/integrations.js";
+import { getDifyInfo, runDifyChat, runDifyWorkflow } from "./src/dify.js";
 import { cloudflareModels, runCloudflareModel } from "./src/cloudflare-ai.js";
 import { listOpenCatalog } from "./src/model-catalog.js";
 
@@ -49,6 +50,29 @@ app.use(express.static("public"));
 app.get("/api/health",async(_req,res)=>res.json({ok:true,service:"omnimind-ai-platform",databaseConfigured:await dbReady(),time:new Date().toISOString()}));
 app.get("/api/providers",(_req,res)=>res.json({providers:providerStatus(),freeOnly:freeOnlyMode()}));
 app.get("/api/integrations",authenticate,(_req,res)=>res.json({integrations:integrationStatus()}));
+app.get("/api/dify/info",authenticate,async(req,res,next)=>{
+ try {
+  const appType=String(req.query.app||"chat");
+  const info=await getDifyInfo({app:appType});
+  res.json({info});
+ } catch(e) { next(e); }
+});
+app.post("/api/dify/chat",authenticate,enforceQuota,async(req,res,next)=>{
+ try {
+  const {query,conversationId="",inputs={}}=req.body||{};
+  const result=await runDifyChat({query,conversationId,inputs,userId:req.user.id});
+  await recordUsage(req.user.id,{kind:"dify_chat",provider:"dify",model:"chat-app",metadata:{conversationId:result.conversation_id,messageId:result.message_id}});
+  res.json(result);
+ } catch(e) { next(e); }
+});
+app.post("/api/dify/workflows/run",authenticate,enforceQuota,async(req,res,next)=>{
+ try {
+  const {inputs={}}=req.body||{};
+  const result=await runDifyWorkflow({inputs,userId:req.user.id});
+  await recordUsage(req.user.id,{kind:"dify_workflow",provider:"dify",model:"workflow-app",metadata:{workflowRunId:result.workflow_run_id,status:result.status}});
+  res.status(200).json(result);
+ } catch(e) { next(e); }
+});
 app.get("/api/model-catalog",async(req,res,next)=>{
  try { res.json(await listOpenCatalog(req.query)); } catch(e) { next(e); }
 });
