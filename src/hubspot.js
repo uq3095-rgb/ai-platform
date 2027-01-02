@@ -8,7 +8,7 @@ const OBJECTS = Object.freeze({
 
 export function hubSpotStatus() {
   return {
-    configured: Boolean(process.env.HUBSPOT_ACCESS_TOKEN),
+    configured: Boolean(process.env.HUBSPOT_SERVICE_KEY),
     readOnly: true,
     portalConfigured: Boolean(process.env.HUBSPOT_PORTAL_ID),
     supportedObjects: Object.keys(OBJECTS)
@@ -16,7 +16,7 @@ export function hubSpotStatus() {
 }
 
 export async function searchHubSpotRecords({ objectType, query = "", limit = 15 } = {}) {
-  const token = process.env.HUBSPOT_ACCESS_TOKEN;
+  const token = process.env.HUBSPOT_SERVICE_KEY;
   if (!token) throw Object.assign(new Error("HubSpot is not configured on the server"), { status: 503 });
   const type = String(objectType || "").toLowerCase();
   const schema = OBJECTS[type];
@@ -32,7 +32,7 @@ export async function searchHubSpotRecords({ objectType, query = "", limit = 15 
   if (q) body.query = q;
   let response;
   try {
-    response = await fetch(`${API_BASE}/crm/v3/objects/${type}/search`, {
+    response = await fetch(`${API_BASE}/crm/objects/2026-09/${type}/search`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
