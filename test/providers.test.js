@@ -17,6 +17,7 @@ test("curated model registry is populated and filterable", async () => {
 });
 
 test("chat rejects malformed input before making provider requests", async () => {
+  await assert.rejects(chat({ provider:"unsupported-provider", messages:[{role:"user",content:"hello"}] }), {status:400});
   await assert.rejects(chat({ messages: [] }), /messages must contain/);
   await assert.rejects(chat({ messages: [{ role: "user", content: "hello" }], temperature: 3 }), /temperature/);
   await assert.rejects(chat({ messages: [{ role: "user", content: "hello" }], max_tokens: 0 }), /max_tokens/);
