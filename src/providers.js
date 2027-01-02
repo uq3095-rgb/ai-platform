@@ -99,7 +99,11 @@ async function jsonRequest(url, options = {}) {
 }
 
 export async function chat({ provider = freeOnlyMode() ? "openrouter-free" : "openrouter", model, messages, temperature = 0.7, max_tokens = 2048 }) {
-  if (provider === "vercel-free") throw Object.assign(new Error("Vercel AI Gateway is disabled in this deployment"),{status:400});
+  const supportedProviders = ["openrouter-free","cloudflare-free","openrouter","openai","anthropic","google","huggingface","compatible"];
+  if (!supportedProviders.includes(provider)) {
+    if (freeOnlyMode()) requirePaidEnabled();
+    throw Object.assign(new Error("Unsupported AI provider"),{status:400});
+  }
   if (!["openrouter-free","cloudflare-free"].includes(provider)) requirePaidEnabled();
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 80) throw new Error("messages must contain between 1 and 80 items");
   if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw new Error("temperature must be between 0 and 2");
