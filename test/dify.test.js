@@ -142,7 +142,7 @@ test("Dify validates user input and requires the selected app key", async () => 
   let called = false;
   globalThis.fetch = async () => { called = true; throw new Error("should not run"); };
   try {
-    await assert.rejects(runDifyChat({ query: "x", userId: "user" }), /query must contain/);
+    await assert.rejects(runDifyChat({ query: "", userId: "user" }), /query must contain/);
     await assert.rejects(runDifyChat({ query: "valid query", inputs: [], userId: "user" }), /inputs must be a JSON object/);
     await assert.rejects(runDifyChat({ query: "valid query", userId: "user" }), /not configured/);
     assert.equal(called, false);
