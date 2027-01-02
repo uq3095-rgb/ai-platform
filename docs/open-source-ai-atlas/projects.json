@@ -1,0 +1,302 @@
+[
+  {
+    "repository": "https://github.com/langgenius/dify",
+    "name": "Dify",
+    "category": "visual_app_workflow_platform",
+    "license_spdx_or_label": "Apache-2.0",
+    "license_evidence": "root_LICENSE_directly_inspected",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Review current project-specific license notices and product restrictions; root file was Apache 2.0 in this inspection."
+  },
+  {
+    "repository": "https://github.com/langflow-ai/langflow",
+    "name": "Langflow",
+    "category": "visual_workflow_builder",
+    "license_spdx_or_label": "MIT",
+    "license_evidence": "root_LICENSE_directly_inspected",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Review dependencies and optional components."
+  },
+  {
+    "repository": "https://github.com/langchain-ai/langgraph",
+    "name": "LangGraph",
+    "category": "agent_orchestration",
+    "license_spdx_or_label": "MIT",
+    "license_evidence": "root_LICENSE_directly_inspected",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Core library license only; hosted LangSmith services have separate terms."
+  },
+  {
+    "repository": "https://github.com/BerriAI/litellm",
+    "name": "LiteLLM",
+    "category": "model_gateway",
+    "license_spdx_or_label": "MIT_core_enterprise_separate",
+    "license_evidence": "root_LICENSE_directly_inspected",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Keep litellm/enterprise outside MIT assumptions; inspect its separate license before use."
+  },
+  {
+    "repository": "https://github.com/vllm-project/vllm",
+    "name": "vLLM",
+    "category": "inference_runtime",
+    "license_spdx_or_label": "Apache-2.0",
+    "license_evidence": "root_LICENSE_directly_inspected",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Hardware plugins, model weights and dependencies need separate review."
+  },
+  {
+    "repository": "https://github.com/ollama/ollama",
+    "name": "Ollama",
+    "category": "local_model_runtime",
+    "license_spdx_or_label": "MIT",
+    "license_evidence": "root_LICENSE_directly_inspected",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Ollama software license does not cover individual model weights."
+  },
+  {
+    "repository": "https://github.com/run-llama/llama_index",
+    "name": "LlamaIndex",
+    "category": "rag_framework",
+    "license_spdx_or_label": "MIT",
+    "license_evidence": "root_LICENSE_directly_inspected",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Re-check nested packages, integrations and hosted services."
+  },
+  {
+    "repository": "https://github.com/crewAIInc/crewAI",
+    "name": "CrewAI",
+    "category": "multi_agent_framework",
+    "license_spdx_or_label": "MIT",
+    "license_evidence": "root_LICENSE_directly_inspected",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Review optional enterprise/hosted offerings separately."
+  },
+  {
+    "repository": "https://github.com/huggingface/transformers",
+    "name": "Transformers",
+    "category": "model_library",
+    "license_spdx_or_label": "Apache-2.0",
+    "license_evidence": "root_LICENSE_directly_inspected",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Library license does not determine model artifact or dataset license."
+  },
+  {
+    "repository": "https://github.com/sgl-project/sglang",
+    "name": "SGLang",
+    "category": "inference_runtime",
+    "license_spdx_or_label": "Apache-2.0",
+    "license_evidence": "root_LICENSE_directly_inspected",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Review hardware-specific plugins and dependencies."
+  },
+  {
+    "repository": "https://github.com/browser-use/browser-use",
+    "name": "Browser Use",
+    "category": "browser_agent",
+    "license_spdx_or_label": "MIT",
+    "license_evidence": "root_LICENSE_directly_inspected",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Sandbox browser sessions; enforce domain allowlists and prevent private-network access."
+  },
+  {
+    "repository": "https://github.com/unslothai/unsloth",
+    "name": "Unsloth",
+    "category": "fine_tuning",
+    "license_spdx_or_label": "Apache-2.0",
+    "license_evidence": "root_LICENSE_directly_inspected",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Review each base model, dataset, tokenizer and exported artifact."
+  },
+  {
+    "repository": "https://github.com/All-Hands-AI/OpenHands",
+    "name": "OpenHands",
+    "category": "software_engineering_agent",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "license_fetch_failed",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Candidate only; fetch canonical license before approval."
+  },
+  {
+    "repository": "https://github.com/comfyanonymous/ComfyUI",
+    "name": "ComfyUI",
+    "category": "media_workflow_engine",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "license_fetch_failed",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Candidate only; inspect exact license, custom nodes and model weights; isolate until cleared."
+  },
+  {
+    "repository": "https://github.com/deepset-ai/haystack",
+    "name": "Haystack",
+    "category": "rag_framework",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "candidate_unverified",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Re-check canonical LICENSE and dependencies."
+  },
+  {
+    "repository": "https://github.com/flowiseai/flowise",
+    "name": "Flowise",
+    "category": "visual_workflow_builder",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "candidate_unverified",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Re-check canonical LICENSE and dependencies."
+  },
+  {
+    "repository": "https://github.com/Mintplex-Labs/anything-llm",
+    "name": "AnythingLLM",
+    "category": "knowledge_workspace",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "candidate_unverified",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Re-check canonical LICENSE and edition boundaries."
+  },
+  {
+    "repository": "https://github.com/open-webui/open-webui",
+    "name": "Open WebUI",
+    "category": "chat_frontend",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "candidate_unverified",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Re-check canonical LICENSE, branding and edition boundaries."
+  },
+  {
+    "repository": "https://github.com/ggerganov/llama.cpp",
+    "name": "llama.cpp",
+    "category": "local_inference_runtime",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "candidate_unverified",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Re-check canonical LICENSE, build and model compatibility."
+  },
+  {
+    "repository": "https://github.com/vllm-project/vllm-omni",
+    "name": "vLLM Omni",
+    "category": "multimodal_inference",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "candidate_unverified",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "New candidate surfaced in the latest developer-index search."
+  },
+  {
+    "repository": "https://github.com/vllm-project/semantic-router",
+    "name": "vLLM Semantic Router",
+    "category": "model_routing",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "candidate_unverified",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Candidate for policy-aware routing; validate license and operational maturity."
+  },
+  {
+    "repository": "https://github.com/vllm-project/aibrix",
+    "name": "AIBrix",
+    "category": "inference_infrastructure",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "candidate_unverified",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Candidate for inference orchestration; validate license and integration fit."
+  },
+  {
+    "repository": "https://github.com/vllm-project/llm-compressor",
+    "name": "LLM Compressor",
+    "category": "model_compression",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "candidate_unverified",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Candidate for quantization/compression; verify model-specific terms."
+  },
+  {
+    "repository": "https://github.com/cheaper-inference/OmniRoute",
+    "name": "OmniRoute",
+    "category": "model_router",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "candidate_unverified",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Search-index result reported broad provider/model routing; verify claims, license and security before use."
+  },
+  {
+    "repository": "https://github.com/livekit/livekit",
+    "name": "LiveKit",
+    "category": "realtime_media_infrastructure",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "candidate_unverified",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Infrastructure component, not a generative model."
+  },
+  {
+    "repository": "https://github.com/qdrant/qdrant",
+    "name": "Qdrant",
+    "category": "vector_database",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "candidate_unverified",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Check current edition and feature boundaries."
+  },
+  {
+    "repository": "https://github.com/milvus-io/milvus",
+    "name": "Milvus",
+    "category": "vector_database",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "candidate_unverified",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Check current edition and feature boundaries."
+  },
+  {
+    "repository": "https://github.com/openai/whisper",
+    "name": "Whisper",
+    "category": "speech_recognition_model_code",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "candidate_unverified",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Model code, weights and training data require separate review."
+  },
+  {
+    "repository": "https://github.com/ggerganov/whisper.cpp",
+    "name": "whisper.cpp",
+    "category": "speech_recognition_runtime",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "candidate_unverified",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Review current canonical license and model artifact terms."
+  },
+  {
+    "repository": "https://github.com/huggingface/text-generation-inference",
+    "name": "Text Generation Inference",
+    "category": "inference_runtime",
+    "license_spdx_or_label": "unknown",
+    "license_evidence": "candidate_unverified",
+    "commercial_approval": "not_approved_pending_full_review",
+    "integration_status": "candidate_not_integrated",
+    "notes": "Compare maintenance status and deployment compatibility against vLLM/SGLang."
+  }
+]
