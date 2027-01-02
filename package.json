@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "node --watch server.js",
     "start": "node server.js",
-    "check": "node --check server.js && node --check src/dify.js && node --check public/integrations.js && node --check src/providers.js && node --check src/cloudflare-ai.js && node --check src/vercel-ai.js && node --check src/model-catalog.js && node --check src/platform.js && node --check src/database-config.js && node --check src/workflows.js && node --check src/storage.js && node --check src/telemetry.js && node --check public/app.js && node --check public/local-engine.js && node --check public/local-worker.js && node --check public/local-chat.js && node --check scripts/migrate.js",
+    "check": "node --check server.js && node --check src/dify.js && node --check src/hubspot.js && node --check public/integrations.js && node --check src/providers.js && node --check src/cloudflare-ai.js && node --check src/vercel-ai.js && node --check src/model-catalog.js && node --check src/platform.js && node --check src/database-config.js && node --check src/workflows.js && node --check src/storage.js && node --check src/telemetry.js && node --check public/app.js && node --check public/local-engine.js && node --check public/local-worker.js && node --check public/local-chat.js && node --check scripts/migrate.js",
     "test": "node --test",
     "db:migrate": "node scripts/migrate.js"
   },
