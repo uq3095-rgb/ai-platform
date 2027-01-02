@@ -100,3 +100,8 @@ Browser UI
 The code now contains working integration paths, but actual inference and subscription activation require valid third-party credentials, enabled billing, configured webhooks, and a reachable deployment. Replicate output URLs can be copied to private S3-compatible object storage when the media storage credentials are configured. Without those credentials, provider-hosted URLs are returned unchanged. App generation creates source files and a JSON bundle; running generated code safely requires an isolated build/sandbox worker and is not performed by this API. The agent workflow is a sequential five-role LLM orchestration, not an unrestricted code-execution agent.
 
 FAL and Hugging Face are currently readiness placeholders, not active inference adapters. Organizations/RBAC, persistent object storage, sandboxed app builds, queue-backed long-running agents, cost reconciliation, and production deployment remain future hardening work.
+
+
+## Open-Source AI Atlas
+
+The consolidated open-model/provider and open-source AI project registry is maintained in [docs/open-source-ai-atlas](docs/open-source-ai-atlas/README.md). It records project candidates, license evidence, provider/runtime status, integration architecture and validation boundaries. Run `node scripts/validate-ai-atlas.mjs` to validate the registry structure. Candidate entries are not claims of legal approval or completed integration.
