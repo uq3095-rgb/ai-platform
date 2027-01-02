@@ -29,6 +29,7 @@ export function integrationStatus() {
     name,
     capabilities,
     configured: env.some(key => Boolean(process.env[key])),
+    ...(id === "hubspot" ? { readOnly: true, portalConfigured: Boolean(process.env.HUBSPOT_PORTAL_ID) } : {}),
     requiredEnvironment: env
   }));
   const chatConfigured = Boolean(process.env.DIFY_CHAT_API_KEY);
