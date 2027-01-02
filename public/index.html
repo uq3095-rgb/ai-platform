@@ -44,7 +44,7 @@
           <p class="muted">اختر النموذج والمهمة، ودع المنصة توجّه طلبك إلى مزود الذكاء الاصطناعي المناسب.</p>
         </div>
         <div class="controls">
-          <label>المزوّد<select id="providerSelect"><option value="openrouter-free">OpenRouter · مجاني</option><option value="cloudflare-free">Cloudflare Workers AI · حصة مجانية</option><option value="vercel-free">Vercel · Nemotron مجاني</option><option value="openrouter">OpenRouter · قد يكون مدفوعاً</option><option value="huggingface">Hugging Face · الاستدلال قد يكون مدفوعاً</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google Gemini</option><option value="compatible">بوابة متوافقة</option></select></label>
+          <label>المزوّد<select id="providerSelect"><option value="openrouter-free">OpenRouter · مجاني</option><option value="cloudflare-free">Cloudflare Workers AI · حصة مجانية</option><option value="openrouter">OpenRouter · قد يكون مدفوعاً</option><option value="huggingface">Hugging Face · الاستدلال قد يكون مدفوعاً</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google Gemini</option><option value="compatible">بوابة متوافقة</option></select></label>
           <label class="model-field">النموذج<select id="modelSelect"><option value="">تحميل النماذج…</option></select></label>
           <label id="customModelWrap" class="hidden">معرّف النموذج<input id="customModel" placeholder="أدخل model ID"></label>
         </div>
@@ -134,7 +134,7 @@
             <div class="composer-bottom"><div class="composer-hint">محرك محلي صغير؛ يعتمد زمن الاستجابة وجودتها على النموذج والجهاز.</div><button id="localSend" type="submit" disabled>إرسال محلياً</button></div>
           </form>
         </details>
-        <p id="vercelPrivacyNotice" class="muted hidden">تنبيه: نموذج Nemotron المجاني قد يحتفظ برسائل المحادثة ومخرجاتها لتحسين الخدمة. لا ترسل بيانات حساسة أو خاصة.</p>
+        
         <div id="chatLog" class="chat-log" aria-live="polite"></div>
         <form id="promptForm" class="composer">
           <textarea id="prompt" rows="3" placeholder="اكتب فكرتك أو سؤالك هنا…"></textarea>
