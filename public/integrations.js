@@ -19,6 +19,16 @@
     "<label>مدخلات JSON<textarea id='difyInputs' rows='5' maxlength='16000'>{}</textarea></label>",
     "<button id='difyWorkflowSubmit' type='submit'>تشغيل سير العمل</button>",
     "</form>",
+    "<section id='hubspotPanel' class='media-panel'>",
+    "<h3>HubSpot CRM · قراءة فقط</h3>",
+    "<p id='hubspotStatus' class='muted' role='status'>يتم التحقق من إعداد HubSpot…</p>",
+    "<form id='hubspotSearchForm'>",
+    "<div class='controls'><label>نوع السجل<select id='hubspotObject'><option value='contacts'>جهات الاتصال</option><option value='companies'>الشركات</option><option value='deals'>الصفقات</option><option value='tickets'>تذاكر الدعم</option></select></label>",
+    "<label>بحث نصي<input id='hubspotQuery' maxlength='200' placeholder='اسم أو بريد أو شركة أو صفقة'></label></div>",
+    "<button id='hubspotSearchButton' type='submit'>بحث في HubSpot</button>",
+    "</form>",
+    "<div id='hubspotResults' class='chat-log' aria-live='polite'></div>",
+    "</section>",
     "<pre id='difyResult' class='message hidden' aria-live='polite'></pre>"
   ].join("");
 
@@ -65,6 +75,7 @@
       const entries = response.integrations || [];
       const dify = entries.find(entry => entry.id === "dify");
       const openWebUI = entries.find(entry => entry.id === "open-webui");
+      const hubspot = entries.find(entry => entry.id === "hubspot");
 
       if (!dify || (!dify.chatConfigured && !dify.workflowConfigured)) {
         $("difyStatus").textContent = "Dify غير مهيأ: اضبط DIFY_API_BASE_URL ومفتاح التطبيق المطلوب في Render.";
@@ -80,11 +91,15 @@
           : "مفاتيح Dify موجودة لكن فحص API لم ينجح. راجع عنوان الخدمة ومفاتيح التطبيق.";
       }
 
+      $("hubspotStatus").textContent = hubspot?.configured
+        ? "HubSpot مهيأ على الخادم. البحث متاح للقراءة فقط؛ لا يتم إنشاء أو تعديل أو حذف سجلات."
+        : "HubSpot غير مهيأ: أضف HUBSPOT_ACCESS_TOKEN إلى أسرار Render مع صلاحيات قراءة CRM فقط.";
+
       if (openWebUI && openWebUI.publicUrl) {
         const link = $("openWebUILink");
         link.href = openWebUI.publicUrl;
         link.classList.remove("hidden");
-        $("openWebUIState").textContent = "عنوان Open WebUI مهيأ. سيفتح في تبويب مستقل؛ تسجيل الدخول إليه منفصل حتى إعداد SSO.";
+        $("openWebUIState").textContent = "عنوان Open WebUI مهيأ. سيفتح في تبويب مستقل؛ تسجيل الدخول منفصل. تنبيه: الخدمة الحالية على Render Free بملفات مؤقتة؛ لا تحفظ فيها بيانات مهمة قبل إعداد تخزين دائم.";
       } else {
         $("openWebUILink").classList.add("hidden");
         $("openWebUIState").textContent = "Open WebUI غير مهيأ: أضف OPEN_WEBUI_PUBLIC_URL بعد نشر الخدمة.";
@@ -96,6 +111,47 @@
   }
 
   $("difyRefresh").addEventListener("click", refreshIntegrations);
+
+  $("hubspotSearchForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = $("hubspotSearchButton");
+    const root = $("hubspotResults");
+    button.disabled = true;
+    root.replaceChildren();
+    $("hubspotStatus").textContent = "جارٍ البحث في HubSpot…";
+    try {
+      const type = $("hubspotObject").value;
+      const params = new URLSearchParams({ q: $("hubspotQuery").value.trim(), limit: "15" });
+      const result = await api("/api/hubspot/search/" + encodeURIComponent(type) + "?" + params.toString());
+      $("hubspotStatus").textContent = "عُثر على " + result.total + " سجل؛ المعروض " + result.results.length + ".";
+      for (const record of result.results) {
+        const card = document.createElement("article");
+        card.className = "message";
+        const heading = document.createElement("strong");
+        const props = record.properties || {};
+        heading.textContent = props.firstname || props.name || props.dealname || props.subject || props.email || ("سجل #" + record.id);
+        if (props.lastname) heading.textContent += " " + props.lastname;
+        const details = document.createElement("p");
+        details.textContent = Object.entries(props).map(([key, value]) => key + ": " + value).join(" · ");
+        card.append(heading, details);
+        if (record.url) {
+          const link = document.createElement("a");
+          link.href = record.url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = "فتح السجل في HubSpot";
+          card.append(link);
+        }
+        root.append(card);
+      }
+      if (!result.results.length) root.textContent = "لم يتم العثور على سجلات مطابقة.";
+    } catch (error) {
+      $("hubspotStatus").textContent = error.message;
+      root.textContent = "تعذر جلب سجلات HubSpot.";
+    } finally {
+      button.disabled = false;
+    }
+  });
   $("difyNewConversation").addEventListener("click", () => {
     conversationId = "";
     showResult("بدأت محادثة Dify جديدة.");

@@ -9,6 +9,7 @@ import { authenticate, register, login, logout, enforceQuota, recordUsage, usage
 import { buildApplication, runAgentTeam } from "./src/workflows.js";
 import { integrationStatus } from "./src/integrations.js";
 import { getDifyInfo, runDifyChat, runDifyWorkflow } from "./src/dify.js";
+import { searchHubSpotRecords } from "./src/hubspot.js";
 import { cloudflareModels, runCloudflareModel } from "./src/cloudflare-ai.js";
 import { listOpenCatalog } from "./src/model-catalog.js";
 
@@ -50,6 +51,13 @@ app.use(express.static("public"));
 app.get("/api/health",async(_req,res)=>res.json({ok:true,service:"omnimind-ai-platform",databaseConfigured:await dbReady(),time:new Date().toISOString()}));
 app.get("/api/providers",(_req,res)=>res.json({providers:providerStatus(),freeOnly:freeOnlyMode()}));
 app.get("/api/integrations",authenticate,(_req,res)=>res.json({integrations:integrationStatus()}));
+app.get("/api/hubspot/search/:objectType",authenticate,enforceQuota,async(req,res,next)=>{
+ try{
+  const result=await searchHubSpotRecords({objectType:req.params.objectType,query:req.query.q||"",limit:req.query.limit||15});
+  await recordUsage(req.user.id,{kind:"hubspot_read",provider:"hubspot",model:req.params.objectType,units:1,metadata:{records:result.results.length}});
+  res.json(result);
+ }catch(e){next(e);}
+});
 app.get("/api/dify/info",authenticate,async(req,res,next)=>{
  try {
   const appType=String(req.query.app||"chat");
